@@ -1,0 +1,22 @@
+[package]
+name = "gunpowder_crypt"
+version = "0.1.0"
+edition = "2021"
+description = "Gunpowder Crypt — a 2D top-down action roguelite dungeon shooter in Rust/Bevy"
+license = "MIT"
+
+[dependencies]
+bevy = { version = "0.16.1", features = ["wav"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,12 @@
+LICENSE - Free RPG UI Kit
+Created by chunkcraft
+
+You MAY:
+  - use these assets in personal and commercial games/projects
+  - edit and modify them for your project
+
+You may NOT:
+  - resell or redistribute these assets, edited or not, as standalone assets
+  - claim them as your own work
+
+Credit ("Art by chunkcraft") is appreciated but not required.

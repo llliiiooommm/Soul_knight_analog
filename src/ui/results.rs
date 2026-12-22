@@ -1,0 +1,57 @@
+//! Run results screen (defeat or victory).
+
+use crate::assets::GameAssets;
+use crate::game::progression::RunStats;
+use crate::states::{ResultsKind, ResultsRoot};
+use crate::ui::*;
+use bevy::prelude::*;
+
+pub fn spawn_results(
+    mut commands: Commands,
+    assets: Res<GameAssets>,
+    kind: Res<ResultsKind>,
+    stats: Option<Res<RunStats>>,
+) {
+    let victory = *kind == ResultsKind::Victory;
+    let root = fullscreen(&mut commands, Color::srgb(0.05, 0.04, 0.08));
+    commands.entity(root).insert(ResultsRoot);
+    let title = label(
+        &mut commands,
+        &assets,
+        if victory {
+            "КРИПТА ПРОЙДЕНА!"
+        } else {
+            "ЗАБЕГ ОКОНЧЕН"
+        },
+        48.0,
+        if victory {
+            TEXT_GOLD
+        } else {
+            Color::srgb(0.9, 0.4, 0.35)
+        },
+    );
+    let mut children = vec![title];
+    if let Some(s) = stats.as_ref() {
+        let lines = [
+            format!("Этаж: {} из 3", s.floor + 1),
+            format!("Убийств: {}", s.kills),
+            format!(
+                "Монет в банк: {}{}",
+                s.coins,
+                if victory {
+                    " + 50 за победу"
+                } else {
+                    ""
+                }
+            ),
+            format!("Время: {:.0} с   Seed: {}", s.elapsed, s.seed),
+        ];
+        for l in lines {
+            children.push(label(&mut commands, &assets, &l, 20.0, TEXT_MAIN));
+        }
+    }
+    let retry = button(&mut commands, &assets, "Ещё раз", UiAction::Retry, 240.0);
+    let menu = button(&mut commands, &assets, "В меню", UiAction::BackMenu, 240.0);
+    children.extend([retry, menu]);
+    commands.entity(root).add_children(&children);
+}

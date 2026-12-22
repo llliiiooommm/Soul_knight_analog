@@ -1,0 +1,326 @@
+//! Asset library: loads sprite sheets, parses the frame/tile/icon indexes
+//! shipped with the Larchrow packs, gun crops, fonts and synthesized audio.
+//! Frame indices are always derived from the pack metadata, never guessed.
+
+use bevy::prelude::*;
+use serde::Deserialize;
+use std::collections::HashMap;
+
+#[derive(Clone, Debug)]
+pub struct Anim {
+    pub indices: Vec<usize>,
+    pub fps: f32,
+    pub looping: bool,
+}
+
+#[derive(Clone)]
+pub struct CharSprite {
+    pub image: Handle<Image>,
+    pub layout: Handle<TextureAtlasLayout>,
+    pub anims: HashMap<String, Anim>,
+}
+
+pub type EffectSprite = CharSprite;
+
+#[derive(Clone)]
+pub struct TileSheet {
+    pub image: Handle<Image>,
+    pub layout: Handle<TextureAtlasLayout>,
+    pub index: HashMap<String, usize>,
+}
+
+impl TileSheet {
+    pub fn id(&self, name: &str) -> usize {
+        *self
+            .index
+            .get(name)
+            .unwrap_or_else(|| panic!("tile '{name}' missing from index"))
+    }
+}
+
+#[derive(Resource)]
+pub struct GameAssets {
+    pub font: Handle<Font>,
+    pub font_bold: Handle<Font>,
+    pub chars: HashMap<String, CharSprite>,
+    pub effects: HashMap<String, EffectSprite>,
+    pub dungeon: TileSheet,
+    pub cave: TileSheet,
+    pub icons: TileSheet,
+    pub guns: Vec<Handle<Image>>,
+    pub sfx: HashMap<String, Handle<AudioSource>>,
+}
+
+impl GameAssets {
+    pub fn gun(&self, i: usize) -> Handle<Image> {
+        self.guns[i % self.guns.len()].clone()
+    }
+    pub fn icon_atlas(&self, name: &str) -> (Handle<Image>, TextureAtlas) {
+        (
+            self.icons.image.clone(),
+            TextureAtlas {
+                layout: self.icons.layout.clone(),
+                index: self.icons.id(name),
+            },
+        )
+    }
+}
+
+// --- serde structures matching the pack JSON ---
+#[derive(Deserialize)]
+struct AnimEntry {
+    name: String,
+    fps: f32,
+    #[serde(rename = "loop")]
+    looping: bool,
+    frame_rects: Vec<[u32; 4]>,
+}
+
+#[derive(Deserialize)]
+struct CharEntry {
+    name: String,
+    sheet: String,
+    animations: Vec<AnimEntry>,
+}
+
+#[derive(Deserialize)]
+struct CharIndex {
+    columns_per_sheet: u32,
+    characters: Vec<CharEntry>,
+}
+
+#[derive(Deserialize)]
+struct EffectEntry {
+    name: String,
+    frame_size: [u32; 2],
+    sheet: String,
+    animations: Vec<AnimEntry>,
+}
+
+#[derive(Deserialize)]
+struct EffectIndex {
+    effects: Vec<EffectEntry>,
+}
+
+fn read_meta(rel: &str) -> String {
+    let path = std::path::Path::new("assets").join(rel);
+    std::fs::read_to_string(&path).unwrap_or_else(|e| {
+        panic!(
+            "cannot read asset metadata {}: {e}. Run the game from the repository root.",
+            path.display()
+        )
+    })
+}
+
+fn rects_to_anim(e: &AnimEntry, cols: u32, frame: u32) -> Anim {
+    Anim {
+        indices: e
+            .frame_rects
+            .iter()
+            .map(|r| ((r[1] / frame) * cols + r[0] / frame) as usize)
+            .collect(),
+        fps: e.fps.max(0.1),
+        looping: e.looping,
+    }
+}
+
+pub const SFX_NAMES: &[&str] = &[
+    "shoot_pistol",
+    "shoot_smg",
+    "shoot_shotgun",
+    "shoot_rifle",
+    "shoot_launcher",
+    "shoot_magic",
+    "enemy_shoot",
+    "hit",
+    "explosion",
+    "hurt",
+    "enemy_die",
+    "dash",
+    "door_close",
+    "door_open",
+    "chest_open",
+    "stairs",
+    "coin",
+    "heal",
+    "upgrade",
+    "click",
+    "boss_roar",
+    "victory",
+    "defeat",
+];
+
+pub fn setup_assets(
+    mut commands: Commands,
+    server: Res<AssetServer>,
+    mut layouts: ResMut<Assets<TextureAtlasLayout>>,
+) {
+    let font = server.load("fonts/NotoSans-Regular.ttf");
+    let font_bold = server.load("fonts/NotoSans-Bold.ttf");
+
+    // characters
+    let ci: CharIndex = serde_json::from_str(&read_meta(
+        "larchrow-16x16-characters-monsters/animation_index.json",
+    ))
+    .expect("characters animation_index.json is malformed");
+    let mut chars = HashMap::new();
+    for c in ci.characters {
+        let layout = layouts.add(TextureAtlasLayout::from_grid(
+            UVec2::splat(16),
+            ci.columns_per_sheet,
+            16,
+            None,
+            None,
+        ));
+        let anims = c
+            .animations
+            .iter()
+            .map(|a| (a.name.clone(), rects_to_anim(a, ci.columns_per_sheet, 16)))
+            .collect();
+        chars.insert(
+            c.name.clone(),
+            CharSprite {
+                image: server.load(format!("larchrow-16x16-characters-monsters/{}", c.sheet)),
+                layout,
+                anims,
+            },
+        );
+    }
+
+    // effects
+    let ei: EffectIndex = serde_json::from_str(&read_meta(
+        "larchrow-16x16-effects-projectiles/animation_index.json",
+    ))
+    .expect("effects animation_index.json is malformed");
+    let mut effects = HashMap::new();
+    for e in ei.effects {
+        let fw = e.frame_size[0];
+        let fh = e.frame_size[1];
+        // per-effect sheets: 8 frame columns, one row per animation
+        let layout = layouts.add(TextureAtlasLayout::from_grid(
+            UVec2::new(fw, fh),
+            8,
+            e.animations.len() as u32,
+            None,
+            None,
+        ));
+        let anims = e
+            .animations
+            .iter()
+            .map(|a| (a.name.clone(), rects_to_anim(a, 8, fw)))
+            .collect();
+        effects.insert(
+            e.name.clone(),
+            EffectSprite {
+                image: server.load(format!("larchrow-16x16-effects-projectiles/{}", e.sheet)),
+                layout,
+                anims,
+            },
+        );
+    }
+
+    // tile sheets (16 columns)
+    let dungeon = load_tilesheet(
+        &server,
+        &mut layouts,
+        "larchrow-16x16-dungeon-tileset/Tilesheets/larchrow_dungeon_16x16.png",
+        "larchrow-16x16-dungeon-tileset/tile_index.csv",
+        16,
+        23,
+    );
+    let cave = load_tilesheet(
+        &server,
+        &mut layouts,
+        "larchrow-village-cave-tileset/Tilesheets/larchrow_village_cave_16x16.png",
+        "larchrow-village-cave-tileset/tile_index.csv",
+        16,
+        11,
+    );
+    let icons = load_icon_sheet(
+        &server,
+        &mut layouts,
+        "larchrow-rpg-item-icons/Spritesheet/larchrow_rpg_icons_16x16.png",
+        "larchrow-rpg-item-icons/icon_index.csv",
+    );
+
+    let guns = (0..33)
+        .map(|i| server.load(format!("game/guns/gun_{i:02}.png")))
+        .collect();
+
+    let sfx = SFX_NAMES
+        .iter()
+        .map(|n| (n.to_string(), server.load(format!("audio/{n}.wav"))))
+        .collect();
+
+    commands.insert_resource(GameAssets {
+        font,
+        font_bold,
+        chars,
+        effects,
+        dungeon,
+        cave,
+        icons,
+        guns,
+        sfx,
+    });
+}
+
+fn load_tilesheet(
+    server: &AssetServer,
+    layouts: &mut Assets<TextureAtlasLayout>,
+    image: &str,
+    csv: &str,
+    cols: u32,
+    rows: u32,
+) -> TileSheet {
+    let layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::splat(16),
+        cols,
+        rows,
+        None,
+        None,
+    ));
+    let mut index = HashMap::new();
+    for line in read_meta(csv).lines().skip(1) {
+        let p: Vec<&str> = line.split(',').collect();
+        if p.len() >= 4 {
+            if let (Ok(c), Ok(r)) = (p[2].parse::<u32>(), p[3].parse::<u32>()) {
+                index.insert(p[1].to_string(), (r * cols + c) as usize);
+            }
+        }
+    }
+    TileSheet {
+        image: server.load(image),
+        layout,
+        index,
+    }
+}
+
+fn load_icon_sheet(
+    server: &AssetServer,
+    layouts: &mut Assets<TextureAtlasLayout>,
+    image: &str,
+    csv: &str,
+) -> TileSheet {
+    let layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::splat(16),
+        16,
+        20,
+        None,
+        None,
+    ));
+    let mut index = HashMap::new();
+    for line in read_meta(csv).lines().skip(1) {
+        let p: Vec<&str> = line.split(',').collect();
+        if p.len() >= 5 {
+            if let (Ok(x), Ok(y)) = (p[3].parse::<u32>(), p[4].parse::<u32>()) {
+                index.insert(p[1].to_string(), ((y / 16) * 16 + x / 16) as usize);
+            }
+        }
+    }
+    TileSheet {
+        image: server.load(image),
+        layout,
+        index,
+    }
+}

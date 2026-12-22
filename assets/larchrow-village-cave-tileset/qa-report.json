@@ -1,0 +1,323 @@
+{
+ "grid_alignment": {
+  "passed": true,
+  "sheet_1x": [
+   256,
+   176
+  ],
+  "sheet_3x": [
+   768,
+   528
+  ],
+  "grid": "16x16",
+  "columns": 16,
+  "rows": 11
+ },
+ "scaled_3x_is_exact_nearest_neighbour": {
+  "passed": true
+ },
+ "palette_32_colours_same_as_pack6": {
+  "passed": true,
+  "palette_size": 32
+ },
+ "palette_respected": {
+  "passed": true,
+  "colours_used": 27,
+  "foreign_colours": 0
+ },
+ "no_semi_transparency_alpha_binary": {
+  "passed": true,
+  "alpha_values": [
+   0,
+   255
+  ]
+ },
+ "transparent_pixels_rgb_zero": {
+  "passed": true
+ },
+ "tile_count": {
+  "passed": true,
+  "non_empty_tiles": 166,
+  "named_tiles": 166,
+  "grid_cells": 176
+ },
+ "tile_breakdown": {
+  "ground (grass/dirt compat, planks, soil, cave floor)": 12,
+  "cave_wall_wang": 16,
+  "lava_wang_incl_animation_frames": 60,
+  "roof_wang (red+blue)": 30,
+  "house_walls": 6,
+  "crystal_animation_frames": 4,
+  "rails_and_minecart": 8,
+  "props_other": 30
+ },
+ "ground_tiles_opaque_sprites_transparent": {
+  "passed": true,
+  "rule": "ground/wall/autotile tiles fully opaque; sprites and partial roof tiles have transparency (full roof tiles 15 may be opaque)",
+  "bad_opaque": [],
+  "bad_transparent": []
+ },
+ "pack6_grass_dirt_pixel_identical": {
+  "passed": true,
+  "tiles": {
+   "grass_0": true,
+   "dirt_0": true
+  },
+  "note": "grass_0 / dirt_0 are pixel-identical to pack 6, so both packs share the same ground and can be mixed on one map"
+ },
+ "multi_tile_sprites_connected": {
+  "passed": true,
+  "shared_edge_pixels_min": {
+   "market_stall": 13,
+   "lamp_post": 4
+  }
+ },
+ "wang_edges_pixel_exact": {
+  "passed": true,
+  "method": "every pixel classified to a terrain (cave: by colour group; roofs: roof vs transparent); for every Tiled-compatible pair (shared corners equal) the touching edge columns/rows must have identical terrain profiles; corner pixels must equal the wangid corner terrain; every lava animation frame must have exactly the same terrain mask as frame 0",
+  "expected_corner_combinations": {
+   "cave": 31,
+   "roofs": 30
+  },
+  "sets": {
+   "cave": {
+    "tiles": 35,
+    "corner_combinations": 31,
+    "unclassified_pixels": 0,
+    "horizontal_pairs": 217,
+    "horizontal_mismatch": 0,
+    "vertical_pairs": 217,
+    "vertical_mismatch": 0,
+    "corner_pixel_mismatch": 0,
+    "animation_frame_edge_changes": 0
+   },
+   "roofs": {
+    "tiles": 30,
+    "corner_combinations": 30,
+    "unclassified_pixels": 0,
+    "horizontal_pairs": 132,
+    "horizontal_mismatch": 0,
+    "vertical_pairs": 132,
+    "vertical_mismatch": 0,
+    "corner_pixel_mismatch": 0,
+    "animation_frame_edge_changes": 0
+   }
+  }
+ },
+ "floors_and_wall_rows_seamless": {
+  "passed": true,
+  "rule": "for every variant pair (incl. a tile with itself) placed side by side or stacked, the mean luminance step across the shared edge must be <= 1.25x the strongest internal column/row boundary of the texture; wall rows checked side by side only",
+  "floors": {
+   "plank_floor": {
+    "variants": 4,
+    "pairs_checked": 32,
+    "max_internal_boundary_step": 92.42,
+    "worst_edge_step": 88.03,
+    "ratio": 0.95
+   },
+   "tilled_soil": {
+    "variants": 2,
+    "pairs_checked": 8,
+    "max_internal_boundary_step": 78.46,
+    "worst_edge_step": 94.51,
+    "ratio": 1.2
+   },
+   "cave_floor": {
+    "variants": 4,
+    "pairs_checked": 32,
+    "max_internal_boundary_step": 23.61,
+    "worst_edge_step": 9.8,
+    "ratio": 0.41
+   },
+   "grass_dirt_compat": {
+    "variants": 1,
+    "pairs_checked": 2,
+    "max_internal_boundary_step": 29.39,
+    "worst_edge_step": 18.76,
+    "ratio": 0.64
+   },
+   "dirt_compat": {
+    "variants": 1,
+    "pairs_checked": 2,
+    "max_internal_boundary_step": 29.23,
+    "worst_edge_step": 21.52,
+    "ratio": 0.74
+   },
+   "timber_wall_row (horizontal)": {
+    "variants": 3,
+    "pairs_checked": 9,
+    "max_internal_boundary_step": 104.02,
+    "worst_edge_step": 75.12,
+    "ratio": 0.72
+   },
+   "stone_wall_row (horizontal)": {
+    "variants": 3,
+    "pairs_checked": 9,
+    "max_internal_boundary_step": 49.68,
+    "worst_edge_step": 37.25,
+    "ratio": 0.75
+   }
+  }
+ },
+ "rails_fences_ladders_connect": {
+  "passed": true,
+  "rule": "rails: every connecting edge has the exact alpha profile of the straight rail, non-connecting edges empty; fences/ladder/rope: opposite edges match so pieces chain",
+  "pieces": {
+   "rail_v": "ok",
+   "rail_h": "ok",
+   "rail_curve_ne": "ok",
+   "rail_curve_nw": "ok",
+   "rail_curve_se": "ok",
+   "rail_curve_sw": "ok",
+   "rail_cross": "ok",
+   "fence_h": "ok",
+   "fence_gate": "ok",
+   "fence_v": "ok",
+   "ladder": "ok",
+   "rope": "ok"
+  }
+ },
+ "animations_4_frames": {
+  "passed": true,
+  "animated_tiles": 16,
+  "animations": {
+   "lava_01": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_02": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_03": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_04": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_05": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_06": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_07": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_08": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_09": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_10": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_11": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_12": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_13": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_14": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "lava_15": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 220
+   },
+   "crystal_glow_0": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 180
+   }
+  }
+ },
+ "tiled_tsx_tmx_valid": {
+  "passed": true,
+  "tsx_tilecount": 176,
+  "tmx_size": [
+   50,
+   30
+  ],
+  "layers": {
+   "Ground": 1500,
+   "Buildings": 30,
+   "Decor": 215,
+   "Roofs": 84
+  },
+  "distinct_tiles_used": 99,
+  "pytmx": "pytmx loaded: 50x30, 4 layers"
+ },
+ "example_map_consistent": {
+  "passed": true,
+  "cave_neighbour_pairs": 1150,
+  "cave_mismatches": 0,
+  "roof_neighbour_pairs_incl_empty": 201,
+  "roof_mismatches": 0,
+  "rails_not_on_plain_floor": [],
+  "note": "village/cave border (grass next to cave wall) is a deliberate hard edge and is not a Wang pair"
+ },
+ "tiled_1_12_cli_crosscheck": {
+  "passed": true,
+  "tmxrasterizer_vs_preview_pixel_diff": 0,
+  "tiled_export_tilecount": 176,
+  "tiled_wangsets": [
+   [
+    "cave",
+    "corner",
+    3,
+    35
+   ],
+   [
+    "roofs",
+    "corner",
+    2,
+    30
+   ]
+  ],
+  "tiled_animated_tiles": 16
+ },
+ "godot4_tres_loads_and_paints": {
+  "passed": true,
+  "check": "CHECK tiles=118 animated=16 terrain_sets=2 lava full=16 trans=20 wall full=16 trans=20 roof full=4 roof_edges=12 tex=(256, 176)",
+  "errors": [],
+  "godot": "4.3-stable"
+ },
+ "summary": {
+  "all_passed": true,
+  "checks": 18,
+  "passed": 18,
+  "tiles": 166
+ }
+}

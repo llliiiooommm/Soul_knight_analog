@@ -1,0 +1,241 @@
+{
+ "grid_alignment": {
+  "passed": true,
+  "sheet_1x": [
+   256,
+   160
+  ],
+  "sheet_3x": [
+   768,
+   480
+  ],
+  "grid": "16x16",
+  "columns": 16,
+  "rows": 10
+ },
+ "scaled_3x_is_exact_nearest_neighbour": {
+  "passed": true
+ },
+ "palette_32_colours": {
+  "passed": true,
+  "palette_size": 32
+ },
+ "palette_respected": {
+  "passed": true,
+  "colours_used": 31,
+  "foreign_colours": 0
+ },
+ "no_antialias_alpha_binary": {
+  "passed": true,
+  "alpha_values": [
+   0,
+   255
+  ]
+ },
+ "transparent_pixels_rgb_zero": {
+  "passed": true
+ },
+ "tile_count": {
+  "passed": true,
+  "non_empty_tiles": 149,
+  "named_tiles": 149,
+  "grid_cells": 160
+ },
+ "tile_breakdown": {
+  "floor_variants (grass/dirt/sand/cobble/dungeon floor)": 37,
+  "autotile_wang_tiles": 64,
+  "animation_frames (water/torch/campfire)": 12,
+  "dungeon_and_decor_other": 36
+ },
+ "ground_tiles_opaque_sprites_transparent": {
+  "passed": true,
+  "bad_opaque": [],
+  "bad_transparent": []
+ },
+ "multi_tile_sprites_connected": {
+  "passed": true,
+  "shared_edge_pixels_min": {
+   "tree_big": 14,
+   "rock_big": 9,
+   "pine": 12
+  }
+ },
+ "autotile_seams_match": {
+  "passed": true,
+  "method": "every pixel classified to a terrain by colour; for every Tiled-compatible pair (shared corners equal) the touching edge columns/rows must have identical terrain profiles; corner pixels must equal the wangid corner terrain",
+  "sets": {
+   "water_grass": {
+    "tiles": 21,
+    "corner_combinations": 16,
+    "unclassified_pixels": 0,
+    "horizontal_pairs": 121,
+    "horizontal_mismatch": 0,
+    "vertical_pairs": 121,
+    "vertical_mismatch": 0,
+    "corner_pixel_mismatch": 0
+   },
+   "path_grass": {
+    "tiles": 24,
+    "corner_combinations": 16,
+    "unclassified_pixels": 0,
+    "horizontal_pairs": 160,
+    "horizontal_mismatch": 0,
+    "vertical_pairs": 160,
+    "vertical_mismatch": 0,
+    "corner_pixel_mismatch": 0
+   },
+   "sand_grass": {
+    "tiles": 24,
+    "corner_combinations": 16,
+    "unclassified_pixels": 0,
+    "horizontal_pairs": 160,
+    "horizontal_mismatch": 0,
+    "vertical_pairs": 160,
+    "vertical_mismatch": 0,
+    "corner_pixel_mismatch": 0
+   },
+   "wall_floor": {
+    "tiles": 20,
+    "corner_combinations": 16,
+    "unclassified_pixels": 0,
+    "horizontal_pairs": 112,
+    "horizontal_mismatch": 0,
+    "vertical_pairs": 112,
+    "vertical_mismatch": 0,
+    "corner_pixel_mismatch": 0
+   }
+  }
+ },
+ "floor_variants_seamless": {
+  "passed": true,
+  "rule": "for every variant pair (incl. a tile with itself) placed side by side or stacked, the mean luminance step across the shared edge must be <= 1.25x the strongest internal column/row boundary of the texture (seam not stronger than the texture pattern)",
+  "floors": {
+   "grass": {
+    "variants": 4,
+    "pairs_checked": 32,
+    "max_internal_boundary_step": 35.89,
+    "worst_edge_step": 18.76,
+    "ratio": 0.52
+   },
+   "dirt": {
+    "variants": 4,
+    "pairs_checked": 32,
+    "max_internal_boundary_step": 32.41,
+    "worst_edge_step": 21.52,
+    "ratio": 0.66
+   },
+   "sand": {
+    "variants": 4,
+    "pairs_checked": 32,
+    "max_internal_boundary_step": 22.18,
+    "worst_edge_step": 15.02,
+    "ratio": 0.68
+   },
+   "cobble": {
+    "variants": 4,
+    "pairs_checked": 32,
+    "max_internal_boundary_step": 67.77,
+    "worst_edge_step": 81.03,
+    "ratio": 1.2
+   },
+   "dungeon_floor": {
+    "variants": 4,
+    "pairs_checked": 32,
+    "max_internal_boundary_step": 40.67,
+    "worst_edge_step": 47.11,
+    "ratio": 1.16
+   },
+   "water_anim": {
+    "variants": 4,
+    "pairs_checked": 32,
+    "max_internal_boundary_step": 24.17,
+    "worst_edge_step": 12.01,
+    "ratio": 0.5
+   }
+  }
+ },
+ "animations_4_frames": {
+  "passed": true,
+  "animations": {
+   "water_anim_0": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 250
+   },
+   "water_grass_15": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 250
+   },
+   "torch_0": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 120
+   },
+   "campfire_0": {
+    "frames": 4,
+    "distinct": 4,
+    "duration_ms": 120
+   }
+  }
+ },
+ "tiled_tsx_tmx_valid": {
+  "passed": true,
+  "tsx_tilecount": 160,
+  "tmx_size": [
+   50,
+   30
+  ],
+  "layers": {
+   "Ground": 1500,
+   "Decor": 121
+  },
+  "distinct_tiles_used": 110,
+  "pytmx": "pytmx loaded: 50x30, 2 layers"
+ },
+ "example_map_terrain_consistent": {
+  "passed": true,
+  "neighbour_pairs_checked": 2863,
+  "mismatches": 0
+ },
+ "tiled_1_12_cli_crosscheck": {
+  "passed": true,
+  "tmxrasterizer_vs_preview_pixel_diff": 0,
+  "tiled_export_tilecount": 160,
+  "tiled_wangsets": [
+   [
+    "water / grass",
+    "corner",
+    21
+   ],
+   [
+    "path / grass",
+    "corner",
+    24
+   ],
+   [
+    "sand / grass",
+    "corner",
+    24
+   ],
+   [
+    "wall / floor",
+    "corner",
+    20
+   ]
+  ],
+  "tiled_animated_tiles": 4
+ },
+ "godot4_tres_loads": {
+  "passed": true,
+  "check": "CHECK tiles=140 animated=3 terrain_sets=2 painted=100/100 full_water=16 transitions=20 tex=(256, 160)",
+  "errors": [],
+  "godot": "4.3-stable"
+ },
+ "summary": {
+  "all_passed": true,
+  "checks": 16,
+  "passed": 16,
+  "tiles": 149
+ }
+}

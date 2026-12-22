@@ -1,0 +1,302 @@
+//! Player: movement, dash, mouse aim, firing, i-frames and death.
+
+use crate::assets::GameAssets;
+use crate::audio::SfxEvent;
+use crate::config::*;
+use crate::game::enemies::set_dir_anim;
+use crate::game::floor::{slide_move, FloorGrid};
+use crate::game::progression::RunStats;
+use crate::game::projectiles::{spawn_shot, ShotDesc};
+use crate::game::weapons::{fire_cooldown, pellet_dirs, weapon_damage, WEAPONS};
+use crate::game::{DamagePlayerEvent, RunEndedEvent, RunRng};
+use crate::save::SaveData;
+use crate::states::{FloorEntity, RunEntity};
+use bevy::input::mouse::MouseWheel;
+use bevy::prelude::*;
+use bevy::window::PrimaryWindow;
+use rand::Rng;
+
+#[derive(Component)]
+pub struct Player {
+    pub dash_t: f32,
+    pub dash_cd: f32,
+    pub dash_dir: Vec2,
+    pub iframes: f32,
+    pub fire_cd: f32,
+    pub aim: Vec2,
+}
+
+#[derive(Component)]
+pub struct GunView;
+
+pub fn spawn_player(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    pos: Vec2,
+    weapon: usize,
+) -> Entity {
+    let e = crate::anim::spawn_character(commands, assets, "knight", pos, Z_PLAYER, 1.0)
+        .expect("knight character missing");
+    commands.entity(e).insert((
+        Player {
+            dash_t: 0.0,
+            dash_cd: 0.0,
+            dash_dir: Vec2::X,
+            iframes: 0.0,
+            fire_cd: 0.0,
+            aim: Vec2::X,
+        },
+        RunEntity,
+        FloorEntity,
+    ));
+    commands.entity(e).with_children(|p| {
+        p.spawn((
+            gun_sprite(assets, weapon),
+            Transform::from_xyz(7.0, -2.0, 0.5),
+            GunView,
+        ));
+    });
+    e
+}
+
+pub fn gun_sprite(assets: &GameAssets, weapon: usize) -> Sprite {
+    let def = &WEAPONS[weapon];
+    if let Some(g) = def.gun {
+        Sprite::from_image(assets.gun(g))
+    } else {
+        let (image, atlas) = assets.icon_atlas(def.icon.unwrap_or("wand_star"));
+        Sprite {
+            image,
+            texture_atlas: Some(atlas),
+            ..default()
+        }
+    }
+}
+
+pub fn player_control(
+    time: Res<Time>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut wheel: EventReader<MouseWheel>,
+    keymap: Res<KeyMap>,
+    grid: Res<FloorGrid>,
+    assets: Res<GameAssets>,
+    save: Res<SaveData>,
+    mut stats: ResMut<RunStats>,
+    mut rng: ResMut<RunRng>,
+    mut commands: Commands,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    cam_q: Query<(&Camera, &GlobalTransform), With<Camera2d>>,
+    mut q: Query<(
+        &mut Player,
+        &mut Transform,
+        &mut crate::anim::AnimState,
+        &mut Sprite,
+        &Children,
+    )>,
+    mut gun_q: Query<&mut Sprite, (With<GunView>, Without<Player>)>,
+    mut sfx: EventWriter<SfxEvent>,
+) {
+    let dt = time.delta_secs().min(0.05);
+    stats.elapsed += dt;
+    let Ok((mut pl, mut tf, mut st, mut sprite, children)) = q.single_mut() else {
+        return;
+    };
+    let pos = tf.translation.truncate();
+
+    // aim at cursor
+    if let (Ok(window), Ok((camera, cam_tf))) = (windows.single(), cam_q.single()) {
+        if let Some(cursor) = window.cursor_position() {
+            if let Ok(world) = camera.viewport_to_world_2d(cam_tf, cursor) {
+                let d = world - pos;
+                if d.length_squared() > 0.5 {
+                    pl.aim = d.normalize();
+                }
+            }
+        }
+    }
+
+    // movement (normalized diagonals)
+    let x = keys.pressed(keymap.right) as i32 - keys.pressed(keymap.left) as i32;
+    let y = keys.pressed(keymap.up) as i32 - keys.pressed(keymap.down) as i32;
+    let dir = move_dir(x as f32, y as f32);
+    pl.dash_cd = (pl.dash_cd - dt).max(0.0);
+    if keys.just_pressed(keymap.dash) && pl.dash_cd <= 0.0 {
+        pl.dash_t = DASH_TIME;
+        pl.dash_cd = DASH_COOLDOWN * stats.dash_cd_mult();
+        pl.dash_dir = if dir.length_squared() > 0.01 {
+            dir
+        } else {
+            pl.aim
+        };
+        sfx.write(SfxEvent::new("dash"));
+        crate::anim::spawn_effect(
+            &mut commands,
+            &assets,
+            "dust_step",
+            "puff",
+            pos,
+            1.2,
+            Color::WHITE,
+        );
+    }
+    let vel = if pl.dash_t > 0.0 {
+        pl.dash_t -= dt;
+        pl.dash_dir * DASH_SPEED
+    } else {
+        dir * PLAYER_SPEED * stats.speed_mult()
+    };
+    let new_pos = slide_move(&grid, pos, vel * dt, PLAYER_RADIUS);
+    tf.translation.x = new_pos.x;
+    tf.translation.y = new_pos.y;
+    let face = if dir.length_squared() > 0.01 {
+        dir
+    } else {
+        pl.aim
+    };
+    set_dir_anim(&mut st, "knight", vel.length_squared() > 1.0, face);
+
+    // i-frame blink
+    pl.iframes = (pl.iframes - dt).max(0.0);
+    sprite.color = if pl.iframes > 0.0 && (pl.iframes * 12.0) as i32 % 2 == 0 {
+        Color::srgb(1.0, 0.45, 0.45)
+    } else {
+        Color::WHITE
+    };
+
+    // keep the gun sprite in sync with the active weapon
+    let want = gun_sprite(&assets, stats.weapon());
+    for child in children.iter() {
+        if let Ok(mut gs) = gun_q.get_mut(child) {
+            gs.flip_y = pl.aim.x < 0.0;
+            if gs.image != want.image {
+                gs.image = want.image.clone();
+                gs.texture_atlas = want.texture_atlas.clone();
+            }
+        }
+    }
+
+    // weapon swap: Q or mouse wheel
+    let swapped = keys.just_pressed(keymap.swap_weapon) || wheel.read().any(|w| w.y.abs() > 0.01);
+    if swapped {
+        stats.slot ^= 1;
+        sfx.write(SfxEvent::new("click"));
+    }
+
+    // firing
+    pl.fire_cd = (pl.fire_cd - dt).max(0.0);
+    if mouse.pressed(MouseButton::Left) && pl.fire_cd <= 0.0 && pl.dash_t <= 0.0 {
+        let def = &WEAPONS[stats.weapon()];
+        pl.fire_cd = fire_cooldown(def, stats.fire_rate_mult());
+        let crit = rng.0.gen_bool(stats.crit_chance() as f64);
+        let dmg = weapon_damage(def, stats.damage_mult(&save.meta), crit);
+        let muzzle = new_pos + pl.aim * 10.0;
+        for d in pellet_dirs(pl.aim, def, &mut rng.0) {
+            spawn_shot(
+                &mut commands,
+                &assets,
+                &ShotDesc {
+                    visual: def.visual,
+                    anim: def.visual_anim,
+                    tint: Color::srgb(def.tint[0], def.tint[1], def.tint[2]),
+                    scale: def.proj_scale * if crit { 1.3 } else { 1.0 },
+                    pos: muzzle,
+                    dir: d,
+                    speed: def.proj_speed * stats.proj_speed_mult(),
+                    damage: dmg,
+                    life: def.lifetime,
+                    pierce: def.pierce,
+                    aoe: def.aoe,
+                    knockback: def.knockback,
+                    from_player: true,
+                },
+            );
+        }
+        crate::anim::spawn_effect(
+            &mut commands,
+            &assets,
+            "hit_spark",
+            "burst",
+            muzzle,
+            0.6,
+            Color::srgb(1.0, 0.9, 0.5),
+        );
+        sfx.write(SfxEvent::new(def.sound));
+    }
+}
+
+/// rotate/position the gun child toward the aim direction
+pub fn gun_follow(
+    player_q: Query<(&Player, &Children)>,
+    mut gun_q: Query<&mut Transform, With<GunView>>,
+) {
+    for (pl, children) in &player_q {
+        let angle = pl.aim.y.atan2(pl.aim.x);
+        for child in children.iter() {
+            if let Ok(mut t) = gun_q.get_mut(child) {
+                t.translation = Vec3::new(pl.aim.x * 7.0, pl.aim.y * 7.0 - 2.0, 0.5);
+                t.rotation = Quat::from_rotation_z(angle);
+            }
+        }
+    }
+}
+
+pub fn player_damage(
+    mut events: EventReader<DamagePlayerEvent>,
+    mut stats: ResMut<RunStats>,
+    mut commands: Commands,
+    assets: Res<GameAssets>,
+    mut q: Query<(&mut Player, &Transform)>,
+    mut sfx: EventWriter<SfxEvent>,
+    mut shake: EventWriter<super::ShakeEvent>,
+    mut ended: EventWriter<RunEndedEvent>,
+) {
+    let Ok((mut pl, tf)) = q.single_mut() else {
+        events.clear();
+        return;
+    };
+    let pos = tf.translation.truncate();
+    for ev in events.read() {
+        if pl.iframes > 0.0 || pl.dash_t > 0.0 {
+            continue;
+        }
+        let amount = ((ev.amount as f32 * stats.armor_mult()).round() as i32).max(1);
+        stats.hp -= amount;
+        pl.iframes = HURT_IFRAMES;
+        sfx.write(SfxEvent::new("hurt"));
+        shake.write(super::ShakeEvent { amount: 5.0 });
+        let hit_dir = (pos - ev.source).normalize_or_zero();
+        crate::anim::spawn_effect(
+            &mut commands,
+            &assets,
+            "hit_spark",
+            "burst",
+            pos + hit_dir * 5.0,
+            1.2,
+            Color::srgb(1.0, 0.4, 0.4),
+        );
+        if stats.hp <= 0 {
+            stats.hp = 0;
+            crate::anim::spawn_effect(
+                &mut commands,
+                &assets,
+                "smoke_puff",
+                "puff",
+                pos,
+                1.5,
+                Color::WHITE,
+            );
+            crate::anim::spawn_effect(
+                &mut commands,
+                &assets,
+                "teleport",
+                "out",
+                pos,
+                1.2,
+                Color::srgb(1.0, 0.5, 0.5),
+            );
+            ended.write(RunEndedEvent { victory: false });
+            break;
+        }
+    }
+}

@@ -1,0 +1,5 @@
+# Bevy ECS systems legitimately take many parameters (each is a system param),
+# and Query types are inherently complex. Raise thresholds instead of
+# scattering #[allow] attributes across gameplay code.
+too-many-arguments-threshold = 16
+type-complexity-threshold = 600
