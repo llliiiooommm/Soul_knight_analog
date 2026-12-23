@@ -293,13 +293,15 @@ fn esc_and_confirm(
     mut next: ResMut<NextState<states::GameState>>,
     mut request: ResMut<run::RunRequest>,
     save: Res<save::SaveData>,
+    settings_return: Res<ui::SettingsReturn>,
 ) {
     use states::GameState::*;
     if keys.just_pressed(keymap.pause) {
         match state.get() {
             Playing => next.set(Paused),
             Paused => next.set(Playing),
-            Settings | Shop | Achievements => next.set(Menu),
+            Settings => next.set(settings_return.0),
+            Shop | Achievements => next.set(Menu),
             _ => {}
         }
     }

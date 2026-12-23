@@ -18,7 +18,7 @@ pub fn root(
                 height: Val::Percent(100.0),
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
-                padding: UiRect::all(Val::Px(28.0)),
+                padding: UiRect::all(Val::Px(24.0)),
                 ..default()
             },
             BackgroundColor(Color::srgb(0.035, 0.025, 0.065)),
@@ -28,7 +28,7 @@ pub fn root(
     let head = commands
         .spawn(Node {
             width: Val::Percent(100.0),
-            max_width: Val::Px(1220.0),
+            max_width: Val::Percent(100.0),
             justify_content: JustifyContent::SpaceBetween,
             align_items: AlignItems::Center,
             margin: UiRect::bottom(Val::Px(18.0)),
@@ -40,7 +40,7 @@ pub fn root(
             Text::new(title),
             TextFont {
                 font: a.font_bold.clone(),
-                font_size: 36.0,
+                font_size: 32.0,
                 ..default()
             },
             TextColor(TEXT_GOLD),

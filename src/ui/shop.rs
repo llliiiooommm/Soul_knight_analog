@@ -22,27 +22,24 @@ pub fn spawn_shop(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
         UiAction::BackMenu,
         &assets,
     );
-    let title =
-        crate::ui::screen::section_title(&mut commands, &assets, "Арсенал постоянных улучшений");
+    let title = crate::ui::screen::section_title(
+        &mut commands,
+        &assets,
+        "АРСЕНАЛ  ·  СИЛА, КОТОРАЯ ОСТАЁТСЯ",
+    );
     let bank = label(
         &mut commands,
         &assets,
         &format!("Банк: {}", save.meta.bank),
-        22.0,
+        20.0,
         TEXT_GOLD,
     );
     commands.entity(bank).insert(BankText);
-    let body = crate::ui::screen::panel(&mut commands, &assets, 920.0, 360.0);
+    let body = crate::ui::screen::panel(&mut commands, &assets, 1020.0, 390.0);
     let mut children = vec![title, bank];
     for (i, def) in PERMS.iter().enumerate() {
         let ic = icon(&mut commands, &assets, def.icon, 32.0);
-        let name = label(
-            &mut commands,
-            &assets,
-            &format!("{} — {}", def.name, def.desc),
-            18.0,
-            TEXT_MAIN,
-        );
+        let name = label(&mut commands, &assets, def.name, 17.0, TEXT_MAIN);
         let lvl = label(
             &mut commands,
             &assets,
@@ -59,22 +56,32 @@ pub fn spawn_shop(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
             TEXT_MAIN,
         );
         commands.entity(cost).insert(PermCostText(i as u8));
+        let desc = label(
+            &mut commands,
+            &assets,
+            def.desc,
+            13.0,
+            Color::srgb(0.72, 0.7, 0.66),
+        );
         let buy = button(
             &mut commands,
             &assets,
             "Купить",
             UiAction::BuyPerm(i as u8),
-            170.0,
+            180.0,
         );
         let r = commands
             .spawn(Node {
-                flex_direction: FlexDirection::Row,
+                flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
-                column_gap: Val::Px(18.0),
-                margin: UiRect::vertical(Val::Px(6.0)),
+                justify_content: JustifyContent::SpaceBetween,
+                width: Val::Px(300.0),
+                min_height: Val::Px(270.0),
+                padding: UiRect::all(Val::Px(14.0)),
+                margin: UiRect::all(Val::Px(6.0)),
                 ..default()
             })
-            .add_children(&[ic, name, lvl, cost, buy])
+            .add_children(&[ic, name, desc, lvl, cost, buy])
             .id();
         children.push(r);
     }

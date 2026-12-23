@@ -39,6 +39,13 @@ pub fn spawn_pause(mut commands: Commands, assets: Res<GameAssets>) {
         UiAction::OpenSettingsFromPause,
         300.0,
     );
+    let restart = button(
+        &mut commands,
+        &assets,
+        "Начать заново",
+        UiAction::RestartRun,
+        300.0,
+    );
     let to_menu = button(
         &mut commands,
         &assets,
@@ -63,7 +70,7 @@ pub fn spawn_pause(mut commands: Commands, assets: Res<GameAssets>) {
     commands.entity(col).insert(PauseMainPanel);
     commands
         .entity(col)
-        .add_children(&[title, resume, settings, to_menu, quit, controls]);
+        .add_children(&[title, resume, settings, restart, to_menu, quit, controls]);
 
     // confirmation sub-panel (hidden until ToMenu pressed)
     let confirm = ui_panel(

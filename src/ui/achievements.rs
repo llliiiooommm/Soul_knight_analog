@@ -21,12 +21,16 @@ pub fn spawn_achievements(
         &assets,
     );
     let unlocked = save.ach.unlocked.iter().filter(|&&u| u).count();
-    let title = crate::ui::screen::section_title(&mut commands, &assets, "Летопись крипты");
+    let title = crate::ui::screen::section_title(
+        &mut commands,
+        &assets,
+        "ЛЕТОПИСЬ КРИПТЫ  ·  ИСПЫТАНИЯ И НАГРАДЫ",
+    );
     let counter = label(
         &mut commands,
         &assets,
         &format!("Открыто {} / {}", unlocked, ACH_DEFS.len()),
-        18.0,
+        16.0,
         TEXT_MAIN,
     );
     let grid = commands
@@ -34,10 +38,11 @@ pub fn spawn_achievements(
             flex_direction: FlexDirection::Row,
             flex_wrap: FlexWrap::Wrap,
             justify_content: JustifyContent::Center,
-            max_width: Val::Px(1240.0),
+            width: Val::Percent(100.0),
+            max_width: Val::Px(1180.0),
             padding: UiRect::all(Val::Px(8.0)),
-            row_gap: Val::Px(4.0),
-            column_gap: Val::Px(4.0),
+            row_gap: Val::Px(10.0),
+            column_gap: Val::Px(10.0),
             ..default()
         })
         .id();
@@ -49,11 +54,11 @@ pub fn spawn_achievements(
             &mut commands,
             &assets,
             Node {
-                width: Val::Px(250.0),
+                width: Val::Px(270.0),
+                min_height: Val::Px(190.0),
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
-                padding: UiRect::all(Val::Px(6.0)),
-                margin: UiRect::all(Val::Px(6.0)),
+                padding: UiRect::all(Val::Px(12.0)),
                 ..default()
             },
             false,
@@ -75,8 +80,8 @@ pub fn spawn_achievements(
                     ..default()
                 },
                 Node {
-                    width: Val::Px(24.0),
-                    height: Val::Px(24.0),
+                    width: Val::Px(48.0),
+                    height: Val::Px(48.0),
                     ..default()
                 },
             ))
@@ -85,7 +90,7 @@ pub fn spawn_achievements(
             &mut commands,
             &assets,
             def.name,
-            12.0,
+            15.0,
             if is_open {
                 TEXT_GOLD
             } else {
@@ -95,14 +100,14 @@ pub fn spawn_achievements(
         let desc = label(&mut commands, &assets, def.desc, 10.0, TEXT_MAIN);
         commands.entity(name).insert((
             Node {
-                width: Val::Px(200.0),
+                width: Val::Percent(100.0),
                 ..default()
             },
             TextLayout::new_with_justify(JustifyText::Center),
         ));
         commands.entity(desc).insert((
             Node {
-                width: Val::Px(200.0),
+                width: Val::Percent(100.0),
                 ..default()
             },
             TextLayout::new_with_justify(JustifyText::Center),
@@ -115,14 +120,31 @@ pub fn spawn_achievements(
             } else {
                 format!("{cur} / {target}")
             },
-            10.0,
+            12.0,
             if is_open {
                 Color::srgb(0.5, 0.9, 0.6)
             } else {
                 Color::srgb(0.7, 0.7, 0.75)
             },
         );
-        commands.entity(card).add_children(&[ic, name, desc, prog]);
+        let (bar, fill) = status_bar(
+            &mut commands,
+            &assets,
+            220.0,
+            if is_open {
+                Color::srgb(0.35, 0.85, 0.48)
+            } else {
+                Color::srgb(0.72, 0.42, 0.18)
+            },
+        );
+        commands.entity(fill).insert(Node {
+            width: Val::Percent((cur as f32 / target.max(1) as f32 * 100.0).min(100.0)),
+            height: Val::Percent(100.0),
+            ..default()
+        });
+        commands
+            .entity(card)
+            .add_children(&[ic, name, desc, prog, bar]);
         cards.push(card);
     }
     commands.entity(grid).add_children(&cards);

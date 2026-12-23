@@ -58,6 +58,7 @@ pub enum UiAction {
     OpenSettingsFromPause,
     ConfirmToMenu,
     CancelToMenu,
+    RestartRun,
     ToggleMinimap,
 }
 
@@ -504,6 +505,10 @@ pub fn handle_actions(
             UiAction::BackMenu => next.set(GameState::Menu),
             UiAction::Back => next.set(settings_return.0),
             UiAction::Resume => next.set(GameState::Playing),
+            UiAction::RestartRun => {
+                run_request.pending = Some(crate::run::RunMode::New(None));
+                next.set(GameState::Playing);
+            }
             UiAction::PauseGame => next.set(GameState::Paused),
             UiAction::ToMenu => {
                 // from pause: ask confirmation first
