@@ -25,13 +25,17 @@ pub fn spawn_menu(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
         UiAction::NewRun,
         260.0,
     );
-    let cont = button(
-        &mut commands,
-        &assets,
-        "Продолжить",
-        UiAction::Continue,
-        260.0,
-    );
+    // spawned only when there is a run to continue: an unparented UI node
+    // would be drawn as a stray root in the top-left corner
+    let cont = save.run.is_some().then(|| {
+        button(
+            &mut commands,
+            &assets,
+            "Продолжить",
+            UiAction::Continue,
+            260.0,
+        )
+    });
     let shop = button(
         &mut commands,
         &assets,
@@ -145,7 +149,7 @@ pub fn spawn_menu(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
     commands.entity(recent_panel).add_children(&recent_kids);
 
     let mut children = vec![title, subtitle, new_game];
-    if save.run.is_some() {
+    if let Some(cont) = cont {
         children.push(cont);
     }
     children.extend([

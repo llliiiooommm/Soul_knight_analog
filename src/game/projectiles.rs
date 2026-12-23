@@ -4,6 +4,7 @@
 use crate::assets::GameAssets;
 use crate::audio::SfxEvent;
 use crate::config::*;
+use crate::game::elites::{self, Elite};
 use crate::game::enemies::{Dying, Enemy, Health, Knockback};
 use crate::game::floor::FloorGrid;
 use crate::game::player::Player;
@@ -184,6 +185,11 @@ pub fn projectile_step(
             }
             if proj.from_player {
                 for (ee, etf, en) in &enemy_q {
+                    // enemies of a room the player has not entered yet cannot
+                    // be shot through an open door from the corridor
+                    if !en.active {
+                        continue;
+                    }
                     let ep = etf.translation.truncate();
                     if (ep - pos).length() < proj.radius + en.radius
                         && register_hit(&mut proj.hit, ee)
@@ -258,17 +264,25 @@ pub fn apply_combat(
     mut hits: EventReader<HitEnemyEvent>,
     mut explosions: EventReader<ExplosionEvent>,
     mut enemy_q: Query<
-        (Entity, &Transform, &mut Health, &mut Enemy, &mut Knockback),
+        (
+            Entity,
+            &Transform,
+            &mut Health,
+            &mut Enemy,
+            &mut Knockback,
+            Option<&Elite>,
+        ),
         Without<Dying>,
     >,
     mut sfx: EventWriter<SfxEvent>,
     mut shake: EventWriter<super::ShakeEvent>,
 ) {
     for ev in hits.read() {
-        if let Ok((_, _, mut hp, mut en, mut kb)) = enemy_q.get_mut(ev.target) {
-            hp.cur -= ev.damage;
+        if let Ok((_, _, mut hp, mut en, mut kb, elite)) = enemy_q.get_mut(ev.target) {
+            let (dm, km) = elites::mitigation(elite);
+            hp.cur -= ev.damage * dm;
             en.hurt_t = 0.12;
-            kb.0 += ev.dir * ev.knockback;
+            kb.0 += ev.dir * ev.knockback * km;
         }
     }
     for ev in explosions.read() {
@@ -283,13 +297,17 @@ pub fn apply_combat(
         );
         sfx.write(SfxEvent::new("explosion"));
         shake.write(super::ShakeEvent { amount: 5.0 });
-        for (_, tf, mut hp, mut en, mut kb) in &mut enemy_q {
+        for (_, tf, mut hp, mut en, mut kb, elite) in &mut enemy_q {
+            if !en.active {
+                continue;
+            }
             let ep = tf.translation.truncate();
             let d = ep - ev.pos;
             if d.length() < ev.radius + en.radius {
-                hp.cur -= ev.damage;
+                let (dm, km) = elites::mitigation(elite);
+                hp.cur -= ev.damage * dm;
                 en.hurt_t = 0.12;
-                kb.0 += d.normalize_or_zero() * 120.0;
+                kb.0 += d.normalize_or_zero() * 120.0 * km;
             }
         }
     }

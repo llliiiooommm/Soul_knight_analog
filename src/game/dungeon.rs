@@ -66,6 +66,15 @@ pub fn room_rect(room: &Room) -> (i32, i32, i32, i32) {
     (ox + 1, oy + 1, ox + ROOM_W, oy + ROOM_H)
 }
 
+/// world-space centre of the whole room (walls included)
+pub fn room_center_world(room: &Room) -> bevy::math::Vec2 {
+    let (ox, oy) = room_origin(room.cell);
+    bevy::math::Vec2::new(
+        (ox as f32 + OUTER_W as f32 / 2.0) * TILE,
+        -(oy as f32 + OUTER_H as f32 / 2.0) * TILE,
+    )
+}
+
 pub fn tile_center(tx: i32, ty: i32) -> bevy::math::Vec2 {
     bevy::math::Vec2::new(
         tx as f32 * TILE + TILE / 2.0,

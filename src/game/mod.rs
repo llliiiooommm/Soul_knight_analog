@@ -3,6 +3,8 @@
 pub mod bosses;
 pub mod camera;
 pub mod dungeon;
+pub mod elite_fx;
+pub mod elites;
 pub mod enemies;
 pub mod floor;
 pub mod pickups;

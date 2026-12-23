@@ -46,6 +46,7 @@ fn panel(
     right: Option<f32>,
     top: Option<f32>,
     bottom: Option<f32>,
+    width: Option<f32>,
 ) -> Entity {
     ui_panel(
         commands,
@@ -56,6 +57,7 @@ fn panel(
             right: right.map(Val::Px).unwrap_or(Val::Auto),
             top: top.map(Val::Px).unwrap_or(Val::Auto),
             bottom: bottom.map(Val::Px).unwrap_or(Val::Auto),
+            width: width.map(Val::Px).unwrap_or(Val::Auto),
             flex_direction: FlexDirection::Column,
             padding: UiRect::all(Val::Px(HUD_PAD)),
             ..default()
@@ -142,7 +144,15 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
     commands.entity(tl).add_children(&[hp_row, hp_bg, coin_row]);
 
     // top-right: floor + upgrades (below the pause button)
-    let tr = panel(commands, assets, None, Some(10.0), Some(70.0), None);
+    let tr = panel(
+        commands,
+        assets,
+        None,
+        Some(10.0),
+        Some(70.0),
+        None,
+        Some(crate::config::HUD_RIGHT_PANEL_W),
+    );
     let floor_text = label(commands, assets, "Этаж 1", 17.0, TEXT_GOLD);
     commands.entity(floor_text).insert(FloorText);
     let up_row = commands
@@ -150,7 +160,7 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
             Node {
                 flex_direction: FlexDirection::Row,
                 flex_wrap: FlexWrap::Wrap,
-                max_width: Val::Px(260.0),
+                max_width: Val::Px(crate::config::HUD_RIGHT_PANEL_W - 2.0 * HUD_PAD),
                 ..default()
             },
             UpgradeRow,
@@ -159,7 +169,7 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
     commands.entity(tr).add_children(&[floor_text, up_row]);
 
     // bottom-left: weapon
-    let bl = panel(commands, assets, Some(10.0), None, None, Some(10.0));
+    let bl = panel(commands, assets, Some(10.0), None, None, Some(10.0), None);
     let wrow = commands
         .spawn(Node {
             flex_direction: FlexDirection::Row,
@@ -219,7 +229,7 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
     commands.entity(wrow).add_children(&[wslot, wcol]);
     commands.entity(bl).add_child(wrow);
     // bottom-right: dash
-    let br = panel(commands, assets, None, Some(10.0), None, Some(10.0));
+    let br = panel(commands, assets, None, Some(10.0), None, Some(10.0), None);
     let dash_text = label(commands, assets, "Рывок (Space)", 14.0, TEXT_MAIN);
     let (dash_bg, dash_fill) = bar(commands, assets, 200.0, Color::srgb(0.4, 0.75, 0.9));
     commands.entity(dash_fill).insert(DashBarFill);

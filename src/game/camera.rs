@@ -1,12 +1,18 @@
-//! Pixel-perfect follow camera: integer zoom, floor clamping, screen shake.
+//! Follow camera: integer zoom, whole rooms framed inside the HUD-free part
+//! of the window, screen shake.
 
 use crate::config::*;
+use crate::game::dungeon::{self, Layout};
 use crate::game::floor::FloorState;
 use crate::game::player::Player;
 use crate::save::SaveData;
 use bevy::prelude::*;
 use bevy::render::camera::ScalingMode;
 use bevy::window::PrimaryWindow;
+
+/// If the camera is further than this from its target (new floor / new run),
+/// jump instead of sliding across the whole map.
+const SNAP_DISTANCE: f32 = 500.0;
 
 #[derive(Resource, Default)]
 pub struct Shake(pub f32);
@@ -21,6 +27,41 @@ pub fn camera_setup(mut commands: Commands) {
         }),
         Msaa::Off,
     ));
+}
+
+/// Integer zoom: never above the base view zoom, and small enough that a
+/// whole room fits between the HUD panels (never below 1).
+pub fn pick_zoom(w: f32, h: f32) -> i32 {
+    let base = (w / VIEW_BASE_W).min(h / VIEW_BASE_H).floor() as i32;
+    let free_w = w - HUD_RESERVE_LEFT - HUD_RESERVE_RIGHT;
+    let free_h = h - HUD_RESERVE_TOP - HUD_RESERVE_BOTTOM;
+    let fit = (free_w / ROOM_PX_W).min(free_h / ROOM_PX_H).floor() as i32;
+    base.min(fit).clamp(1, 6)
+}
+
+/// What the camera looks at: the centre of the room the player stands in
+/// (the whole room stays visible and is never pushed into a screen corner by
+/// the floor edge), or the player himself while in a corridor.
+pub fn focus_point(layout: &Layout, player: Vec2) -> Vec2 {
+    let (tx, ty) = dungeon::world_to_tile(player);
+    layout
+        .rooms
+        .iter()
+        .find(|r| {
+            let (ox, oy) = dungeon::room_origin(r.cell);
+            tx >= ox && tx < ox + OUTER_W && ty >= oy && ty < oy + OUTER_H
+        })
+        .map(dungeon::room_center_world)
+        .unwrap_or(player)
+}
+
+/// World-space camera shift that moves the focus point from the window
+/// centre to the centre of the HUD-free area.
+pub fn hud_shift(zoom: f32) -> Vec2 {
+    Vec2::new(
+        -(HUD_RESERVE_LEFT - HUD_RESERVE_RIGHT) / 2.0 / zoom,
+        (HUD_RESERVE_TOP - HUD_RESERVE_BOTTOM) / 2.0 / zoom,
+    )
 }
 
 pub fn follow_camera(
@@ -40,9 +81,10 @@ pub fn follow_camera(
     if w < 1.0 || h < 1.0 {
         return;
     }
-    let zoom = ((w / VIEW_BASE_W).min(h / VIEW_BASE_H).floor() as i32).clamp(1, 6);
+    let zoom = pick_zoom(w, h);
+    let zf = zoom as f32;
     if let Projection::Orthographic(p) = &mut *proj {
-        p.scale = 1.0 / zoom as f32;
+        p.scale = 1.0 / zf;
         p.scaling_mode = ScalingMode::WindowSize;
     }
 
@@ -50,32 +92,13 @@ pub fn follow_camera(
         return;
     };
     let dt = time.delta_secs();
-    // look slightly above the player so more space ahead/above is visible;
-    // this is a framing offset, NOT a zoom change.
-    let offset = (h / zoom as f32) * CAMERA_OFFSET_FRAC;
-    let target = player.translation.truncate() + Vec2::new(0.0, offset);
-    let k = 1.0 - (-CAMERA_LERP * dt).exp();
-    let mut pos = cam_tf.translation.truncate().lerp(target, k);
-
-    // clamp so the camera never shows outside the floor
-    let half_view = Vec2::new(w, h) / (2.0 * zoom as f32);
-    let floor_min = Vec2::new(0.0, -(floor.layout.h as f32) * TILE);
-    let floor_max = Vec2::new(floor.layout.w as f32 * TILE, 0.0);
-    let size = floor_max - floor_min;
-    if size.x > half_view.x * 2.0 {
-        pos.x = pos
-            .x
-            .clamp(floor_min.x + half_view.x, floor_max.x - half_view.x);
+    let target = focus_point(&floor.layout, player.translation.truncate()) + hud_shift(zf);
+    let cur = cam_tf.translation.truncate();
+    let mut pos = if (target - cur).length() > SNAP_DISTANCE {
+        target
     } else {
-        pos.x = (floor_min.x + floor_max.x) / 2.0;
-    }
-    if size.y > half_view.y * 2.0 {
-        pos.y = pos
-            .y
-            .clamp(floor_min.y + half_view.y, floor_max.y - half_view.y);
-    } else {
-        pos.y = (floor_min.y + floor_max.y) / 2.0;
-    }
+        cur.lerp(target, 1.0 - (-CAMERA_LERP * dt).exp())
+    };
 
     if save.settings.shake && shake.0 > 0.0 {
         let s = shake.0;
@@ -86,7 +109,6 @@ pub fn follow_camera(
         shake.0 = (shake.0 - dt * 30.0).max(0.0);
     }
     // snap to the physical pixel grid to avoid shimmer
-    let zf = zoom as f32;
     pos = (pos * zf).round() / zf;
     cam_tf.translation.x = pos.x;
     cam_tf.translation.y = pos.y;
@@ -95,5 +117,58 @@ pub fn follow_camera(
 pub fn apply_shake(mut events: EventReader<super::ShakeEvent>, mut shake: ResMut<Shake>) {
     for ev in events.read() {
         shake.0 = (shake.0 + ev.amount).min(10.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::dungeon::Cell;
+
+    #[test]
+    fn room_fits_between_hud_panels() {
+        for (w, h) in [
+            (960.0, 540.0),
+            (1280.0, 720.0),
+            (1366.0, 768.0),
+            (1600.0, 900.0),
+            (1920.0, 1080.0),
+        ] {
+            let z = pick_zoom(w, h);
+            assert!((1..=6).contains(&z));
+            if z > 1 {
+                let z = z as f32;
+                assert!(ROOM_PX_W * z <= w - HUD_RESERVE_LEFT - HUD_RESERVE_RIGHT, "{w}x{h}");
+                assert!(ROOM_PX_H * z <= h - HUD_RESERVE_TOP - HUD_RESERVE_BOTTOM, "{w}x{h}");
+            }
+        }
+    }
+
+    #[test]
+    fn default_window_keeps_zoom_2() {
+        assert_eq!(pick_zoom(1280.0, 720.0), 2);
+    }
+
+    #[test]
+    fn inside_a_room_the_camera_looks_at_the_room_centre() {
+        let l = dungeon::generate(7);
+        for r in &l.rooms {
+            let (x0, y0, x1, y1) = dungeon::room_rect(r);
+            // any interior position, including next to the walls
+            for (tx, ty) in [(x0, y0), (x1, y1), (x0, y1), (x1, y0)] {
+                let p = dungeon::tile_center(tx, ty);
+                assert_eq!(focus_point(&l, p), dungeon::room_center_world(r));
+            }
+        }
+    }
+
+    #[test]
+    fn in_a_corridor_the_camera_follows_the_player() {
+        let l = dungeon::generate(7);
+        let cells = dungeon::build_cells(&l);
+        let i = cells.iter().position(|&c| c == Cell::CorrFloor).unwrap();
+        let (tx, ty) = ((i as i32) % l.w, (i as i32) / l.w);
+        let p = dungeon::tile_center(tx, ty);
+        assert_eq!(focus_point(&l, p), p);
     }
 }

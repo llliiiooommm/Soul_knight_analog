@@ -3,8 +3,11 @@
 use crate::assets::GameAssets;
 use crate::audio::SfxEvent;
 use crate::config::*;
+use crate::game::elite_fx::{EliteFx, EliteVisual};
+use crate::game::elites::{self, Elite, EliteKind};
 use crate::game::floor::{slide_move, FloorGrid};
 use crate::game::player::Player;
+use crate::game::projectiles::ExplosionEvent;
 use crate::game::{pickups, projectiles, DamagePlayerEvent, EnemyDiedEvent, RunRng};
 use crate::states::{FloorEntity, RunEntity};
 use bevy::prelude::*;
@@ -266,6 +269,7 @@ pub fn enemy_ai(
             &mut Transform,
             &mut crate::anim::AnimState,
             &mut Knockback,
+            Option<&Elite>,
         ),
         (
             Without<Dying>,
@@ -282,13 +286,16 @@ pub fn enemy_ai(
     };
     let pp = player_tf.translation.truncate();
     let dt = time.delta_secs().min(0.05);
-    for (_e, mut en, mut tf, mut st, mut kb) in &mut q {
+    for (_e, mut en, mut tf, mut st, mut kb, elite) in &mut q {
         let def = &ENEMY_DEFS[en.def];
         let pos = tf.translation.truncate();
         let to_player = pp - pos;
         let dist = to_player.length();
+        // fast elites pursue relentlessly and act more often
+        let aggressive = elite.is_some_and(|e| e.kind == EliteKind::Fast);
+        let attack_rate = elite.map_or(1.0, |e| e.kind.attack_rate());
         en.hurt_t = (en.hurt_t - dt).max(0.0);
-        en.attack_t -= dt;
+        en.attack_t -= dt * attack_rate;
         if !en.active {
             set_dir_anim(&mut st, def.char, false, Vec2::X);
             continue;
@@ -327,7 +334,7 @@ pub fn enemy_ai(
                 }
             }
             Behavior::Shooter { range, interval } => {
-                if dist > range {
+                if dist > range || aggressive {
                     wish = dir;
                 } else if dist < range * 0.55 {
                     wish = -dir;
@@ -450,6 +457,8 @@ pub fn enemy_death(
     mut commands: Commands,
     assets: Res<GameAssets>,
     mut rng: ResMut<RunRng>,
+    fx: Res<EliteFx>,
+    player_q: Query<&Transform, (With<Player>, Without<Enemy>)>,
     mut q: Query<
         (
             Entity,
@@ -458,14 +467,19 @@ pub fn enemy_death(
             &Transform,
             &mut crate::anim::AnimState,
             Option<&super::bosses::Boss>,
+            Option<&Elite>,
+            Option<&EliteVisual>,
         ),
         Without<Dying>,
     >,
     mut died: EventWriter<EnemyDiedEvent>,
     mut boss_died: EventWriter<super::BossDiedEvent>,
     mut sfx: EventWriter<SfxEvent>,
+    mut explosions: EventWriter<ExplosionEvent>,
+    mut dmg: EventWriter<DamagePlayerEvent>,
 ) {
-    for (e, hp, en, tf, mut st, boss) in &mut q {
+    let player_pos = player_q.single().ok().map(|t| t.translation.truncate());
+    for (e, hp, en, tf, mut st, boss, elite, vis) in &mut q {
         if hp.cur > 0.0 {
             continue;
         }
@@ -475,6 +489,20 @@ pub fn enemy_death(
         let def = &ENEMY_DEFS[en.def];
         let coins = rng.0.gen_range(def.coins.0..=def.coins.1) as u32;
         pickups::spawn_coins(&mut commands, &assets, pos, coins, &mut rng.0);
+        if let Some(el) = elite {
+            elites::on_elite_death(
+                &mut commands,
+                &assets,
+                &fx,
+                &mut rng.0,
+                el,
+                vis,
+                pos,
+                player_pos,
+                &mut explosions,
+                &mut dmg,
+            );
+        }
         debug!("{} погибает в комнате {}", def.name, en.room);
         died.write(EnemyDiedEvent { room: en.room, pos });
         sfx.write(SfxEvent::new("enemy_die"));

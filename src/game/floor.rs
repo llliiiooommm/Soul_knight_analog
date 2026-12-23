@@ -6,7 +6,7 @@ use crate::audio::SfxEvent;
 use crate::config::*;
 use crate::game::dungeon::{self, Cell, Layout, RoomKind, RoomTracker};
 use crate::game::progression::RunStats;
-use crate::game::{enemies, pickups, DamagePlayerEvent, EnemyDiedEvent};
+use crate::game::{elites, enemies, pickups, DamagePlayerEvent, EnemyDiedEvent};
 use crate::states::{FloorEntity, RunEntity};
 use bevy::prelude::*;
 use rand::rngs::StdRng;
@@ -549,6 +549,7 @@ fn spawn_room_contents(
                     state.tracker.register(room.id);
                 } else {
                     let count = 4 + (stats.floor / 3).min(4) + rng.gen_range(0..=2);
+                    let mut elites_in_room = 0u8;
                     for _ in 0..count {
                         let cand: Vec<(i32, i32)> = free
                             .iter()
@@ -561,7 +562,7 @@ fn spawn_room_contents(
                         let (tx, ty) = cand[rng.gen_range(0..cand.len())];
                         let pos = dungeon::tile_center(tx, ty);
                         let def = biome.enemy_pool[rng.gen_range(0..biome.enemy_pool.len())];
-                        enemies::spawn_enemy(
+                        let enemy = enemies::spawn_enemy(
                             commands,
                             assets,
                             def,
@@ -571,6 +572,12 @@ fn spawn_room_contents(
                             rng,
                             false,
                         );
+                        if let Some(kind) =
+                            elites::roll_elite(rng, stats.floor, def, elites_in_room)
+                        {
+                            elites::make_elite(commands, enemy, kind, stats.floor);
+                            elites_in_room += 1;
+                        }
                         state.tracker.register(room.id);
                     }
                 }
@@ -620,6 +627,22 @@ pub fn room_logic(
             ptx >= x0 && ptx <= x1 && pty >= y0 && pty <= y1
         })
         .map(|r| r.id);
+    // the player left a room before its doors closed (stepped back into the
+    // corridor): cancel the fight so he can neither shoot the enemies from
+    // outside nor get locked out; entering again restarts it
+    if let Some(room_id) = state.pending_close {
+        if current_id != Some(room_id) {
+            state.pending_close = None;
+            if state.active_room == Some(room_id) {
+                state.active_room = None;
+            }
+            for (_, mut en, _) in &mut enemy_q {
+                if en.room == room_id {
+                    en.active = false;
+                }
+            }
+        }
+    }
     if let Some(room_id) = current_id {
         if state.active_room != Some(room_id) {
             state.active_room = Some(room_id);

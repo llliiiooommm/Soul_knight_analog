@@ -107,6 +107,7 @@ fn main() {
         .add_event::<game::OfferUpgradeEvent>()
         .add_event::<game::projectiles::HitEnemyEvent>()
         .add_event::<game::projectiles::ExplosionEvent>()
+        .init_resource::<game::elite_fx::EliteFx>()
         .add_systems(
             Startup,
             (assets::setup_assets, game::camera::camera_setup, auto_start).chain(),
@@ -232,6 +233,13 @@ fn main() {
                     ui::hud::update_hud,
                     ui::hud::build_minimap,
                     ui::hud::update_minimap,
+                ),
+                (
+                    game::elite_fx::elite_attach_visuals,
+                    game::elite_fx::elite_regen,
+                    game::elite_fx::elite_visuals,
+                    game::elite_fx::elite_particles,
+                    game::elite_fx::elite_particle_step,
                 ),
             )
                 .chain()

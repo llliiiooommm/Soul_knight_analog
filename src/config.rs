@@ -8,9 +8,6 @@ pub const SAVE_DIR_NAME: &str = "gunpowder_crypt";
 
 /// Campaign length: 15 playable floors, bosses at 5 / 10 / 15.
 pub const TOTAL_FLOORS: u8 = 15;
-/// Camera looks slightly above the player (player sits below screen centre).
-/// Fraction of the visible world height; NOT a zoom change.
-pub const CAMERA_OFFSET_FRAC: f32 = 0.12;
 /// Held / ground weapon sprites are drawn at 85% of their previous scale.
 pub const WEAPON_HOLD_SCALE: f32 = 0.85;
 /// Minimap pixels per world tile.
@@ -43,6 +40,25 @@ pub const BASE_MAGNET: f32 = 34.0;
 pub const VIEW_BASE_W: f32 = 480.0;
 pub const VIEW_BASE_H: f32 = 270.0;
 pub const CAMERA_LERP: f32 = 8.0;
+/// Whole room (walls included) in world px; the camera zoom is chosen so it
+/// fits between the HUD panels.
+pub const ROOM_PX_W: f32 = OUTER_W as f32 * TILE;
+pub const ROOM_PX_H: f32 = OUTER_H as f32 * TILE;
+
+// --- HUD footprint in screen px: the camera keeps rooms out of these bands ---
+pub const HUD_MARGIN: f32 = 10.0;
+/// Width of the top-right panel (floor + upgrades).
+pub const HUD_RIGHT_PANEL_W: f32 = 240.0;
+/// Left column = minimap panel (map width + panel padding on both sides).
+pub const HUD_RESERVE_LEFT: f32 = HUD_MARGIN
+    + GRID_COLS as f32 * PITCH_X as f32 * MINIMAP_TILE_PX
+    + 2.0 * crate::ui::HUD_PAD
+    + HUD_MARGIN;
+pub const HUD_RESERVE_RIGHT: f32 = HUD_MARGIN + HUD_RIGHT_PANEL_W + HUD_MARGIN;
+/// Boss bar / pause button row.
+pub const HUD_RESERVE_TOP: f32 = 80.0;
+/// Weapon + dash panels and the interaction hint.
+pub const HUD_RESERVE_BOTTOM: f32 = 130.0;
 
 // --- z layers ---
 pub const Z_FLOOR: f32 = 0.0;
