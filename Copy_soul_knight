@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Gunpowder Crypt launcher: builds release if needed, then runs the game.
+# Works from any working directory; assets/saves resolve relative to the repo.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
+BIN="$ROOT/target/release/gunpowder_crypt"
+
+need_build=0
+if [[ ! -x "$BIN" ]]; then
+    need_build=1
+elif [[ -n "$(find "$ROOT/src" "$ROOT/Cargo.toml" "$ROOT/Cargo.lock" -newer "$BIN" -print -quit 2>/dev/null)" ]]; then
+    need_build=1
+fi
+
+if [[ "$need_build" -eq 1 ]]; then
+    echo "[Copy_soul_knight] release binary missing or stale -> cargo build --release"
+    if ! cargo build --release; then
+        echo "[Copy_soul_knight] ERROR: release build failed" >&2
+        exit 1
+    fi
+fi
+
+# Bevy resolves assets/ relative to CARGO_MANIFEST_DIR; saves use XDG data dir.
+export CARGO_MANIFEST_DIR="$ROOT"
+exec "$BIN" "$@"

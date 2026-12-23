@@ -19,6 +19,8 @@ fn row(commands: &mut Commands, children: &[Entity]) -> Entity {
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
+            width: Val::Px(560.0),
+            column_gap: Val::Px(8.0),
             ..default()
         })
         .add_children(children)
@@ -57,7 +59,7 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         &assets,
         "Сменить",
         UiAction::WindowCycle,
-        140.0,
+        230.0,
     );
     let win_row = row(&mut commands, &[win_label, win_val, win_btn]);
 
@@ -79,11 +81,11 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         &assets,
         "Переключить",
         UiAction::ShakeToggle,
-        170.0,
+        230.0,
     );
     let shake_row = row(&mut commands, &[shake_label, shake_val, shake_btn]);
 
-    let back = button(&mut commands, &assets, "Назад", UiAction::BackMenu, 220.0);
+    let back = button(&mut commands, &assets, "Назад", UiAction::Back, 220.0);
     commands
         .entity(root)
         .add_children(&[title, vol_row, win_row, shake_row, back]);

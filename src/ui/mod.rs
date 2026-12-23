@@ -1,11 +1,13 @@
 //! UI helpers, button styling and centralized action routing.
 
+pub mod achievements;
 pub mod hud;
 pub mod menu;
 pub mod pause;
 pub mod results;
 pub mod settings;
 pub mod shop;
+pub mod toast;
 pub mod upgrade;
 
 use crate::assets::GameAssets;
@@ -16,8 +18,6 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
 pub const BTN_BASE: Color = Color::srgb(0.16, 0.13, 0.22);
-pub const BTN_HOVER: Color = Color::srgb(0.28, 0.22, 0.38);
-pub const BTN_PRESS: Color = Color::srgb(0.42, 0.32, 0.55);
 pub const TEXT_MAIN: Color = Color::srgb(0.92, 0.9, 0.85);
 pub const TEXT_GOLD: Color = Color::srgb(1.0, 0.85, 0.4);
 pub const PANEL_BG: Color = Color::srgba(0.07, 0.05, 0.1, 0.92);
@@ -39,10 +39,30 @@ pub enum UiAction {
     ShakeToggle,
     BuyPerm(u8),
     ChooseUpgrade(u8),
+    PauseGame,
+    OpenAchievements,
+    OpenSettingsFromPause,
+    Back,
+    ConfirmToMenu,
+    CancelToMenu,
+    ToggleMinimap,
 }
 
 #[derive(Event)]
 pub struct UiClickEvent(pub UiAction);
+
+/// where the Settings screen should return to (Menu or Paused)
+#[derive(Resource, Clone, Copy)]
+pub struct SettingsReturn(pub GameState);
+impl Default for SettingsReturn {
+    fn default() -> Self {
+        Self(GameState::Menu)
+    }
+}
+
+/// pause-menu "leave to main menu" confirmation flag
+#[derive(Resource, Default)]
+pub struct PauseConfirm(pub bool);
 
 pub fn button(
     commands: &mut Commands,
@@ -62,8 +82,8 @@ pub fn button(
                 margin: UiRect::all(Val::Px(5.0)),
                 ..default()
             },
-            BackgroundColor(BTN_BASE),
-            BorderRadius::all(Val::Px(6.0)),
+            BackgroundColor(Color::NONE),
+            ImageNode::new(assets.ui_button.clone()),
             action,
         ))
         .with_children(|p| {
@@ -139,21 +159,69 @@ pub fn fullscreen(commands: &mut Commands, bg: Color) -> Entity {
         .id()
 }
 
+/// Free RPG UI Kit panel background applied to a Node via ImageNode.
+pub fn ui_panel(commands: &mut Commands, assets: &GameAssets, node: Node, wood: bool) -> Entity {
+    let img = if wood {
+        assets.ui_panel_wood.clone()
+    } else {
+        assets.ui_panel.clone()
+    };
+    commands
+        .spawn((node, ImageNode::new(img), BackgroundColor(Color::NONE)))
+        .id()
+}
+
+/// A UI-kit icon by short name (e.g. "pause.png"), falling back to item icon.
+pub fn ui_icon(commands: &mut Commands, assets: &GameAssets, name: &str, size: f32) -> Entity {
+    let img = assets
+        .ui_icons
+        .get(name)
+        .cloned()
+        .unwrap_or_else(|| assets.gun(0));
+    commands
+        .spawn((
+            ImageNode::new(img),
+            Node {
+                width: Val::Px(size),
+                height: Val::Px(size),
+                margin: UiRect::all(Val::Px(3.0)),
+                ..default()
+            },
+        ))
+        .id()
+}
+
 /// hover/press visuals + click events for every screen
 pub fn button_visuals(
-    mut q: Query<(&Interaction, &mut BackgroundColor, &UiAction), Changed<Interaction>>,
+    assets: Res<GameAssets>,
+    mut q: Query<
+        (
+            &Interaction,
+            &mut BackgroundColor,
+            &mut ImageNode,
+            &UiAction,
+        ),
+        Changed<Interaction>,
+    >,
     mut clicks: EventWriter<UiClickEvent>,
     mut sfx: EventWriter<SfxEvent>,
 ) {
-    for (interaction, mut bg, action) in &mut q {
+    for (interaction, mut bg, mut image, action) in &mut q {
         match *interaction {
             Interaction::Pressed => {
-                *bg = BTN_PRESS.into();
+                *bg = Color::NONE.into();
+                image.image = assets.ui_button_pressed.clone();
                 clicks.write(UiClickEvent(*action));
                 sfx.write(SfxEvent::new("click"));
             }
-            Interaction::Hovered => *bg = BTN_HOVER.into(),
-            Interaction::None => *bg = BTN_BASE.into(),
+            Interaction::Hovered => {
+                *bg = Color::srgb(0.12, 0.12, 0.16).into();
+                image.image = assets.ui_button.clone();
+            }
+            Interaction::None => {
+                *bg = Color::NONE.into();
+                image.image = assets.ui_button.clone();
+            }
         }
     }
 }
@@ -168,6 +236,9 @@ pub fn handle_actions(
     mut exit: EventWriter<AppExit>,
     mut windows: Query<&mut Window, With<PrimaryWindow>>,
     mut run_request: ResMut<crate::run::RunRequest>,
+    mut settings_return: ResMut<SettingsReturn>,
+    mut pause_confirm: ResMut<PauseConfirm>,
+    mut minimap: ResMut<crate::ui::hud::MinimapState>,
     offer: Res<upgrade::UpgradeOffer>,
     mut stats: Option<ResMut<crate::game::progression::RunStats>>,
     floor: Option<Res<crate::game::floor::FloorState>>,
@@ -185,16 +256,41 @@ pub fn handle_actions(
                 }
             }
             UiAction::OpenShop => next.set(GameState::Shop),
-            UiAction::OpenSettings => next.set(GameState::Settings),
+            UiAction::OpenSettings => {
+                settings_return.0 = *state.get();
+                next.set(GameState::Settings);
+            }
+            UiAction::OpenSettingsFromPause => {
+                settings_return.0 = GameState::Paused;
+                next.set(GameState::Settings);
+            }
+            UiAction::OpenAchievements => next.set(GameState::Achievements),
             UiAction::BackMenu => next.set(GameState::Menu),
+            UiAction::Back => next.set(settings_return.0),
             UiAction::Resume => next.set(GameState::Playing),
+            UiAction::PauseGame => next.set(GameState::Paused),
             UiAction::ToMenu => {
+                // from pause: ask confirmation first
+                if *state.get() == GameState::Paused {
+                    pause_confirm.0 = true;
+                } else {
+                    if let (Some(s), Some(f)) = (stats.as_ref(), floor.as_ref()) {
+                        save.run = Some(s.snapshot(&f.tracker.cleared));
+                        save::persist(&save);
+                    }
+                    next.set(GameState::Menu);
+                }
+            }
+            UiAction::ConfirmToMenu => {
+                pause_confirm.0 = false;
                 if let (Some(s), Some(f)) = (stats.as_ref(), floor.as_ref()) {
                     save.run = Some(s.snapshot(&f.tracker.cleared));
                     save::persist(&save);
                 }
                 next.set(GameState::Menu);
             }
+            UiAction::CancelToMenu => pause_confirm.0 = false,
+            UiAction::ToggleMinimap => minimap.collapsed = !minimap.collapsed,
             UiAction::Quit => {
                 exit.write(AppExit::Success);
             }
@@ -236,6 +332,7 @@ pub fn handle_actions(
                     if let Some(s) = stats.as_deref_mut() {
                         if let Some(&id) = offer.choices.get(i as usize) {
                             crate::game::progression::apply_upgrade(s, id);
+                            save.meta.upgrades_taken += 1;
                         }
                     }
                     next.set(GameState::Playing);

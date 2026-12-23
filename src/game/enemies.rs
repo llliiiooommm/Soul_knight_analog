@@ -191,7 +191,7 @@ pub fn spawn_enemy(
     active: bool,
 ) -> Entity {
     let def = &ENEMY_DEFS[def_id];
-    let hp = def.hp * (1.0 + 0.35 * floor as f32);
+    let hp = def.hp * (1.0 + 0.18 * floor as f32);
     let speed = def.speed * rng.gen_range(0.9..1.1);
     let e = crate::anim::spawn_character(commands, assets, def.char, pos, Z_ENEMY, def.scale)
         .expect("enemy character missing from asset library");

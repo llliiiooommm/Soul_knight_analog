@@ -76,8 +76,12 @@ pub fn spawn_boss(
     room: usize,
     floor: u8,
 ) -> Entity {
+    // milestone floors 5/10/15 use the campaign boss trio, tougher;
+    // other floors reuse a biome boss at reduced strength.
+    let milestone = floor % 5 == 4;
+    let kind = if milestone { (floor / 5).min(2) } else { kind };
     let def = &BOSS_DEFS[kind as usize];
-    let hp = def.hp * (1.0 + 0.15 * floor as f32);
+    let hp = def.hp * (1.0 + 0.10 * floor as f32) * if milestone { 1.6 } else { 0.9 };
     let e = crate::anim::spawn_character(commands, assets, def.char, pos, Z_ENEMY + 0.5, def.scale)
         .expect("boss character missing");
     commands.entity(e).insert((

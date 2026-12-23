@@ -25,8 +25,17 @@ pub fn play_sfx(
     mut events: EventReader<SfxEvent>,
     assets: Res<GameAssets>,
     save: Res<SaveData>,
+    time: Res<Time<Real>>,
+    mut last: Local<std::collections::HashMap<String, f32>>,
 ) {
+    let now = time.elapsed_secs();
     for ev in events.read() {
+        // rate-limit identical events so rapid fire / mass hits don't spam audio
+        if let Some(&t) = last.get(&ev.name) {
+            if now - t < 0.06 {
+                continue;
+            }
+        }
         let Some(handle) = assets.sfx.get(&ev.name) else {
             warn!("sfx '{}' not found", ev.name);
             continue;
@@ -35,6 +44,7 @@ pub fn play_sfx(
         if vol <= 0.001 {
             continue;
         }
+        last.insert(ev.name.clone(), now);
         commands.spawn((
             AudioPlayer::<AudioSource>(handle.clone()),
             PlaybackSettings::DESPAWN.with_volume(Volume::Linear(vol)),

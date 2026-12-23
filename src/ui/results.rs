@@ -33,7 +33,7 @@ pub fn spawn_results(
     let mut children = vec![title];
     if let Some(s) = stats.as_ref() {
         let lines = [
-            format!("Этаж: {} из 3", s.floor + 1),
+            format!("Этаж: {} из {}", s.floor + 1, crate::config::TOTAL_FLOORS),
             format!("Убийств: {}", s.kills),
             format!(
                 "Монет в банк: {}{}",

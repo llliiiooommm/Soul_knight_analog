@@ -4,9 +4,10 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-pub const SAVE_VERSION: u32 = 1;
+pub const SAVE_VERSION: u32 = 2;
 pub const UPGRADE_COUNT: usize = 10;
 pub const PERM_COUNT: usize = 3;
+pub const ACH_COUNT: usize = 16;
 
 #[derive(Resource, Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -34,6 +35,39 @@ pub struct Meta {
     pub total_kills: u32,
     /// permanent upgrades: [extra hp, damage %, starting coins]
     pub perm: [u8; PERM_COUNT],
+    // cumulative counters added in save v2 (default 0 for old saves)
+    #[serde(default)]
+    pub chests_opened: u32,
+    #[serde(default)]
+    pub bosses_killed: u32,
+    #[serde(default)]
+    pub coins_total: u32,
+    #[serde(default)]
+    pub dashes: u32,
+    #[serde(default)]
+    pub upgrades_taken: u32,
+    #[serde(default)]
+    pub weapons_picked: u32,
+}
+
+/// Achievement persistence (save v2). `order` = unlock sequence (0 = locked).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct AchSave {
+    pub unlocked: Vec<bool>,
+    pub order: Vec<u32>,
+    pub recent: Vec<usize>,
+    pub next_order: u32,
+}
+
+impl Default for AchSave {
+    fn default() -> Self {
+        Self {
+            unlocked: vec![false; ACH_COUNT],
+            order: vec![0; ACH_COUNT],
+            recent: vec![],
+            next_order: 1,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -59,6 +93,8 @@ pub struct SaveData {
     pub meta: Meta,
     pub settings: Settings,
     pub run: Option<RunSnapshot>,
+    #[serde(default)]
+    pub ach: AchSave,
 }
 
 impl Default for SaveData {
@@ -68,6 +104,7 @@ impl Default for SaveData {
             meta: Meta::default(),
             settings: Settings::default(),
             run: None,
+            ach: AchSave::default(),
         }
     }
 }
@@ -98,7 +135,9 @@ pub fn load_from(path: &Path) -> SaveData {
         }
     };
     match serde_json::from_str::<SaveData>(&raw) {
-        Ok(mut d) if d.version == SAVE_VERSION => {
+        Ok(mut d) if d.version == SAVE_VERSION || d.version == 1 => {
+            // migrate v1 -> v2: new fields already defaulted by serde
+            d.version = SAVE_VERSION;
             d.settings.volume = d.settings.volume.clamp(0.0, 1.0);
             if d.settings.window[0] < 320 || d.settings.window[1] < 200 {
                 d.settings.window = Settings::default().window;
@@ -108,8 +147,12 @@ pub fn load_from(path: &Path) -> SaveData {
                     r.upgrades = vec![0; UPGRADE_COUNT];
                 }
                 r.slot = r.slot.min(1);
-                r.weapons = [r.weapons[0].min(5), r.weapons[1].min(5)];
+                r.weapons = [r.weapons[0].min(7), r.weapons[1].min(7)];
+                r.floor = r.floor.min(crate::config::TOTAL_FLOORS - 1);
             }
+            d.ach.unlocked.resize(ACH_COUNT, false);
+            d.ach.order.resize(ACH_COUNT, 0);
+            d.ach.recent.retain(|&i| i < ACH_COUNT);
             d
         }
         Ok(d) => {
@@ -203,6 +246,27 @@ mod tests {
         std::fs::write(&p, r#"{"version":99,"meta":{},"settings":{},"run":null}"#).unwrap();
         let d = load_from(&p);
         assert_eq!(d, SaveData::default());
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn v1_save_migrates_to_v2_preserving_progress() {
+        let p = tmp_path("migrate");
+        // old v1 format: no ach block, no new meta counters
+        std::fs::write(
+            &p,
+            r#"{"version":1,"meta":{"bank":77,"runs":3,"wins":1,"best_floor":2,"total_kills":40,"perm":[1,0,0]},"settings":{"volume":0.5,"window":[1280,720],"shake":true},"run":null}"#,
+        )
+        .unwrap();
+        let d = load_from(&p);
+        assert_eq!(d.version, SAVE_VERSION);
+        assert_eq!(d.meta.bank, 77);
+        assert_eq!(d.meta.runs, 3);
+        assert_eq!(d.meta.total_kills, 40);
+        assert_eq!(d.meta.perm, [1, 0, 0]);
+        assert_eq!(d.meta.coins_total, 0);
+        assert_eq!(d.ach.unlocked.len(), ACH_COUNT);
+        assert!(d.ach.unlocked.iter().all(|&u| !u));
         let _ = std::fs::remove_file(&p);
     }
 }

@@ -52,7 +52,7 @@ pub fn spawn_player(
     commands.entity(e).with_children(|p| {
         p.spawn((
             gun_sprite(assets, weapon),
-            Transform::from_xyz(7.0, -2.0, 0.5),
+            Transform::from_xyz(7.0, -2.0, 0.5).with_scale(Vec3::splat(WEAPON_HOLD_SCALE)),
             GunView,
         ));
     });
@@ -81,7 +81,7 @@ pub fn player_control(
     keymap: Res<KeyMap>,
     grid: Res<FloorGrid>,
     assets: Res<GameAssets>,
-    save: Res<SaveData>,
+    mut save: ResMut<SaveData>,
     mut stats: ResMut<RunStats>,
     mut rng: ResMut<RunRng>,
     mut commands: Commands,
@@ -124,6 +124,7 @@ pub fn player_control(
     if keys.just_pressed(keymap.dash) && pl.dash_cd <= 0.0 {
         pl.dash_t = DASH_TIME;
         pl.dash_cd = DASH_COOLDOWN * stats.dash_cd_mult();
+        save.meta.dashes += 1;
         pl.dash_dir = if dir.length_squared() > 0.01 {
             dir
         } else {
@@ -236,6 +237,7 @@ pub fn gun_follow(
             if let Ok(mut t) = gun_q.get_mut(child) {
                 t.translation = Vec3::new(pl.aim.x * 7.0, pl.aim.y * 7.0 - 2.0, 0.5);
                 t.rotation = Quat::from_rotation_z(angle);
+                t.scale = Vec3::splat(WEAPON_HOLD_SCALE);
             }
         }
     }
@@ -244,6 +246,7 @@ pub fn gun_follow(
 pub fn player_damage(
     mut events: EventReader<DamagePlayerEvent>,
     mut stats: ResMut<RunStats>,
+    mut signals: ResMut<crate::achievements::RunSignals>,
     mut commands: Commands,
     assets: Res<GameAssets>,
     mut q: Query<(&mut Player, &Transform)>,
@@ -262,6 +265,7 @@ pub fn player_damage(
         }
         let amount = ((ev.amount as f32 * stats.armor_mult()).round() as i32).max(1);
         stats.hp -= amount;
+        signals.floor_no_damage = false;
         pl.iframes = HURT_IFRAMES;
         sfx.write(SfxEvent::new("hurt"));
         shake.write(super::ShakeEvent { amount: 5.0 });

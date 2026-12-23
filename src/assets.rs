@@ -49,6 +49,15 @@ pub struct GameAssets {
     pub icons: TileSheet,
     pub guns: Vec<Handle<Image>>,
     pub sfx: HashMap<String, Handle<AudioSource>>,
+    // Free RPG UI Kit derived textures / icons
+    pub ui_panel: Handle<Image>,
+    pub ui_panel_wood: Handle<Image>,
+    pub ui_button: Handle<Image>,
+    pub ui_button_pressed: Handle<Image>,
+    pub ui_bar_frame: Handle<Image>,
+    pub ui_icons: HashMap<String, Handle<Image>>,
+    // GTORAVERSE achievement icons
+    pub ach_icons: HashMap<String, Handle<Image>>,
 }
 
 impl GameAssets {
@@ -155,8 +164,8 @@ pub fn setup_assets(
     server: Res<AssetServer>,
     mut layouts: ResMut<Assets<TextureAtlasLayout>>,
 ) {
-    let font = server.load("fonts/NotoSans-Regular.ttf");
-    let font_bold = server.load("fonts/NotoSans-Bold.ttf");
+    let font = server.load("Public_Pixel_Font_1_24/PublicPixel.ttf");
+    let font_bold = server.load("Public_Pixel_Font_1_24/PublicPixel.ttf");
 
     // characters
     let ci: CharIndex = serde_json::from_str(&read_meta(
@@ -247,10 +256,21 @@ pub fn setup_assets(
         .map(|i| server.load(format!("game/guns/gun_{i:02}.png")))
         .collect();
 
-    let sfx = SFX_NAMES
+    let mut sfx: HashMap<String, Handle<AudioSource>> = SFX_NAMES
         .iter()
         .map(|n| (n.to_string(), server.load(format!("audio/{n}.wav"))))
         .collect();
+    // Lo-Fi Lo-Fantasy pack (converted WAV) overrides / extends procedural sfx
+    for (stem, handle) in load_dir_audio(&server, "game/sfx") {
+        sfx.insert(stem, handle);
+    }
+    let ui_icons = load_dir_images(&server, "game/ui");
+    let ach_icons = load_dir_images(&server, "game/ach");
+    let ui_panel = server.load("game/ui/panel_navy.png");
+    let ui_panel_wood = server.load("game/ui/panel_wood.png");
+    let ui_button = server.load("game/ui/button.png");
+    let ui_button_pressed = server.load("game/ui/button_pressed.png");
+    let ui_bar_frame = server.load("game/ui/bar_frame.png");
 
     commands.insert_resource(GameAssets {
         font,
@@ -262,7 +282,46 @@ pub fn setup_assets(
         icons,
         guns,
         sfx,
+        ui_panel,
+        ui_panel_wood,
+        ui_button,
+        ui_button_pressed,
+        ui_bar_frame,
+        ui_icons,
+        ach_icons,
     });
+}
+
+/// load every .wav in an assets subdir, keyed by file stem
+fn load_dir_audio(server: &AssetServer, dir: &str) -> HashMap<String, Handle<AudioSource>> {
+    let mut out = HashMap::new();
+    if let Ok(rd) = std::fs::read_dir(std::path::Path::new("assets").join(dir)) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.extension().and_then(|s| s.to_str()) == Some("wav") {
+                if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
+                    out.insert(stem.to_string(), server.load(format!("{dir}/{stem}.wav")));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// load every .png in an assets subdir, keyed by file stem
+fn load_dir_images(server: &AssetServer, dir: &str) -> HashMap<String, Handle<Image>> {
+    let mut out = HashMap::new();
+    if let Ok(rd) = std::fs::read_dir(std::path::Path::new("assets").join(dir)) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.extension().and_then(|s| s.to_str()) == Some("png") {
+                if let Some(name) = p.file_name().and_then(|s| s.to_str()) {
+                    out.insert(name.to_string(), server.load(format!("{dir}/{name}")));
+                }
+            }
+        }
+    }
+    out
 }
 
 fn load_tilesheet(

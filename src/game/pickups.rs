@@ -82,7 +82,7 @@ pub fn spawn_heart(commands: &mut Commands, assets: &GameAssets, pos: Vec2) {
 pub fn spawn_weapon_pickup(commands: &mut Commands, assets: &GameAssets, pos: Vec2, weapon: usize) {
     commands.spawn((
         crate::game::player::gun_sprite(assets, weapon),
-        Transform::from_xyz(pos.x, pos.y, Z_PICKUP),
+        Transform::from_xyz(pos.x, pos.y, Z_PICKUP).with_scale(Vec3::splat(WEAPON_HOLD_SCALE)),
         WeaponPickup {
             weapon,
             base_y: pos.y,
@@ -169,6 +169,7 @@ pub fn spawn_portal(commands: &mut Commands, assets: &GameAssets, pos: Vec2) {
 pub fn coin_magnet(
     time: Res<Time>,
     mut stats: ResMut<RunStats>,
+    mut save: ResMut<crate::save::SaveData>,
     player_q: Query<&Transform, With<Player>>,
     mut q: Query<(Entity, &mut Coin, &mut Transform), Without<Player>>,
     mut commands: Commands,
@@ -194,6 +195,7 @@ pub fn coin_magnet(
         tf.translation.y = new.y;
         if dist < 9.0 {
             stats.coins += 1;
+            save.meta.coins_total += 1;
             sfx.write(SfxEvent::new("coin"));
             crate::anim::spawn_effect(
                 &mut commands,
@@ -250,6 +252,7 @@ pub fn interact(
     keys: Res<ButtonInput<KeyCode>>,
     keymap: Res<KeyMap>,
     mut stats: ResMut<RunStats>,
+    mut save: ResMut<crate::save::SaveData>,
     mut rng: ResMut<RunRng>,
     mut commands: Commands,
     assets: Res<GameAssets>,
@@ -300,6 +303,7 @@ pub fn interact(
             if pressed {
                 if let Ok((_, mut chest, tf, mut sprite)) = chest_q.get_mut(e) {
                     chest.opened = true;
+                    save.meta.chests_opened += 1;
                     stats.opened_chests.push(chest.id);
                     if let Some(atlas) = &mut sprite.texture_atlas {
                         atlas.index = assets.dungeon.id(chest_tile(chest.kind, true));
@@ -328,6 +332,7 @@ pub fn interact(
                     let slot = stats.slot;
                     let old = stats.weapons[slot];
                     stats.weapons[slot] = w.weapon;
+                    save.meta.weapons_picked += 1;
                     let pos = Vec2::new(0.0, 0.0);
                     if let Ok((_, _, tf)) = weapon_q.get(e) {
                         let p = tf.translation.truncate();

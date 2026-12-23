@@ -72,6 +72,10 @@ pub fn start_run(
     commands.insert_resource(grid);
     commands.insert_resource(RunRng(rng));
     commands.insert_resource(stats.clone());
+    commands.insert_resource(crate::achievements::RunSignals {
+        floor_no_damage: true,
+        won_with_magic: false,
+    });
     crate::ui::hud::spawn_hud(&mut commands, &assets);
     save.run = Some(stats.snapshot(&cleared));
     save::persist(&save);
@@ -83,17 +87,25 @@ pub fn next_floor(
     assets: Res<GameAssets>,
     mut stats: ResMut<RunStats>,
     mut save: ResMut<SaveData>,
+    mut signals: ResMut<crate::achievements::RunSignals>,
+    mut queue: ResMut<crate::achievements::ToastQueue>,
     floor_q: Query<Entity, With<FloorEntity>>,
     mut ended: EventWriter<RunEndedEvent>,
 ) {
     for _ in events.read() {
-        if stats.floor >= 2 {
+        // cleared the current floor without taking damage -> achievement
+        if signals.floor_no_damage {
+            crate::achievements::unlock(&mut save, &mut queue, 12);
+        }
+        save.meta.best_floor = save.meta.best_floor.max(stats.floor);
+        if stats.floor >= crate::config::TOTAL_FLOORS - 1 {
             ended.write(RunEndedEvent { victory: true });
             return;
         }
         stats.floor += 1;
         stats.boss_dead = false;
         stats.opened_chests.clear();
+        signals.floor_no_damage = true;
         for e in &floor_q {
             commands.entity(e).despawn();
         }
@@ -116,6 +128,8 @@ pub fn run_ended(
     mut events: EventReader<RunEndedEvent>,
     mut save: ResMut<SaveData>,
     stats: Res<RunStats>,
+    mut signals: ResMut<crate::achievements::RunSignals>,
+    mut queue: ResMut<crate::achievements::ToastQueue>,
     mut kind: ResMut<ResultsKind>,
     mut next: ResMut<NextState<GameState>>,
     mut sfx: EventWriter<SfxEvent>,
@@ -126,6 +140,12 @@ pub fn run_ended(
         } else {
             ResultsKind::Defeat
         };
+        if ev.victory {
+            signals.won_with_magic = stats.weapon() == 5;
+            if signals.floor_no_damage {
+                crate::achievements::unlock(&mut save, &mut queue, 12);
+            }
+        }
         save.meta.bank += stats.coins + if ev.victory { 50 } else { 0 };
         save.meta.runs += 1;
         save.meta.wins += u32::from(ev.victory);
@@ -191,5 +211,35 @@ pub fn cleanup_run(mut commands: Commands, q: Query<Entity, With<RunEntity>>) {
 pub fn cleanup_hud(mut commands: Commands, q: Query<Entity, With<HudRoot>>) {
     for e in &q {
         commands.entity(e).despawn();
+    }
+}
+
+/// count boss kills for achievements
+pub fn on_boss_died(
+    mut events: EventReader<crate::game::BossDiedEvent>,
+    mut save: ResMut<SaveData>,
+) {
+    for _ in events.read() {
+        save.meta.bosses_killed += 1;
+    }
+}
+
+/// unlock achievements whose cumulative conditions are met (except the
+/// per-floor no-damage feat, which is granted on floor clear / victory).
+pub fn check_achievements(
+    mut save: ResMut<SaveData>,
+    signals: Res<crate::achievements::RunSignals>,
+    mut queue: ResMut<crate::achievements::ToastQueue>,
+    mut sfx: EventWriter<SfxEvent>,
+) {
+    for id in 0..crate::save::ACH_COUNT {
+        if id == 12 || save.ach.unlocked[id] {
+            continue;
+        }
+        if crate::achievements::condition_met(id, &save.meta, &signals) {
+            crate::achievements::unlock(&mut save, &mut queue, id);
+            sfx.write(SfxEvent::new("achievement"));
+            save::persist(&save);
+        }
     }
 }

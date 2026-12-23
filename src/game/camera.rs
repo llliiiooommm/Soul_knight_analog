@@ -50,7 +50,10 @@ pub fn follow_camera(
         return;
     };
     let dt = time.delta_secs();
-    let target = player.translation.truncate();
+    // look slightly above the player so more space ahead/above is visible;
+    // this is a framing offset, NOT a zoom change.
+    let offset = (h / zoom as f32) * CAMERA_OFFSET_FRAC;
+    let target = player.translation.truncate() + Vec2::new(0.0, offset);
     let k = 1.0 - (-CAMERA_LERP * dt).exp();
     let mut pos = cam_tf.translation.truncate().lerp(target, k);
 

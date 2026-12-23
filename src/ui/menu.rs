@@ -39,6 +39,13 @@ pub fn spawn_menu(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
         UiAction::OpenShop,
         260.0,
     );
+    let achievements = button(
+        &mut commands,
+        &assets,
+        "Достижения",
+        UiAction::OpenAchievements,
+        260.0,
+    );
     let settings = button(
         &mut commands,
         &assets,
@@ -70,14 +77,86 @@ pub fn spawn_menu(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
     );
     let credits = label(
         &mut commands, &assets,
-        "Графика: Larchrow (larchrow.itch.io) · Шрифт: Noto Sans (OFL) · Звуки: оригинальный синтез · Подробности: docs/ASSET_CREDITS.md",
+        "Графика: Larchrow · UI: chunkcraft · Иконки достижений: GTORAVERSE · Звук: oGnomo (CC0) · Шрифт: GGBot Public Pixel (CC0) · Credits: README.md",
         12.0, Color::srgb(0.5, 0.48, 0.45),
     );
+
+    // recent achievements panel
+    let recent_panel = ui_panel(
+        &mut commands,
+        &assets,
+        Node {
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            width: Val::Px(460.0),
+            padding: UiRect::all(Val::Px(8.0)),
+            margin: UiRect::vertical(Val::Px(6.0)),
+            ..default()
+        },
+        false,
+    );
+    let recent_title = label(
+        &mut commands,
+        &assets,
+        "Недавно получено / Recent",
+        14.0,
+        TEXT_GOLD,
+    );
+    let mut recent_kids = vec![recent_title];
+    if save.ach.recent.is_empty() {
+        recent_kids.push(label(
+            &mut commands,
+            &assets,
+            "Пока нет достижений — начните забег!",
+            13.0,
+            Color::srgb(0.6, 0.6, 0.65),
+        ));
+    } else {
+        for &id in save.ach.recent.iter().take(3) {
+            let def = &crate::achievements::ACH_DEFS[id];
+            let row = commands
+                .spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    ..default()
+                })
+                .id();
+            let img = assets
+                .ach_icons
+                .get(def.icon)
+                .cloned()
+                .unwrap_or_else(|| assets.gun(0));
+            let ic = commands
+                .spawn((
+                    ImageNode::new(img),
+                    Node {
+                        width: Val::Px(20.0),
+                        height: Val::Px(20.0),
+                        margin: UiRect::right(Val::Px(6.0)),
+                        ..default()
+                    },
+                ))
+                .id();
+            let nm = label(&mut commands, &assets, def.name, 13.0, TEXT_MAIN);
+            commands.entity(row).add_children(&[ic, nm]);
+            recent_kids.push(row);
+        }
+    }
+    commands.entity(recent_panel).add_children(&recent_kids);
 
     let mut children = vec![title, subtitle, new_game];
     if save.run.is_some() {
         children.push(cont);
     }
-    children.extend([shop, settings, quit, stats, controls, credits]);
+    children.extend([
+        shop,
+        achievements,
+        settings,
+        quit,
+        recent_panel,
+        stats,
+        controls,
+        credits,
+    ]);
     commands.entity(root).add_children(&children);
 }

@@ -1,5 +1,6 @@
 //! Gunpowder Crypt — a 2D top-down action roguelite dungeon shooter.
 
+mod achievements;
 mod anim;
 mod assets;
 mod audio;
@@ -72,6 +73,11 @@ fn main() {
         .init_resource::<game::camera::Shake>()
         .init_resource::<game::pickups::HudHint>()
         .init_resource::<ui::upgrade::UpgradeOffer>()
+        .init_resource::<ui::hud::MinimapState>()
+        .init_resource::<ui::SettingsReturn>()
+        .init_resource::<ui::PauseConfirm>()
+        .init_resource::<achievements::RunSignals>()
+        .init_resource::<achievements::ToastQueue>()
         .add_plugins(
             DefaultPlugins
                 .set(ImagePlugin::default_nearest())
@@ -162,6 +168,14 @@ fn main() {
             OnExit(states::GameState::Results),
             states::despawn_with::<states::ResultsRoot>,
         )
+        .add_systems(
+            OnEnter(states::GameState::Achievements),
+            ui::achievements::spawn_achievements,
+        )
+        .add_systems(
+            OnExit(states::GameState::Achievements),
+            states::despawn_with::<states::AchievementsRoot>,
+        )
         // --- global systems ---
         .add_systems(
             Update,
@@ -172,6 +186,9 @@ fn main() {
                 anim::tick_animations,
                 anim::despawn_finished,
                 anim::fx_ttl,
+                ui::toast::spawn_toasts,
+                ui::toast::update_toasts,
+                run::check_achievements,
                 esc_and_confirm,
                 screenshot_key,
                 dev_quit,
@@ -204,10 +221,13 @@ fn main() {
                     game::camera::follow_camera,
                     game::camera::apply_shake,
                     run::on_enemy_died,
+                    run::on_boss_died,
                     run::offer_upgrade,
                     run::next_floor,
                     run::run_ended,
                     ui::hud::update_hud,
+                    ui::hud::build_minimap,
+                    ui::hud::update_minimap,
                 ),
             )
                 .chain()
@@ -220,6 +240,10 @@ fn main() {
         .add_systems(
             Update,
             ui::shop::update_shop.run_if(in_state(states::GameState::Shop)),
+        )
+        .add_systems(
+            Update,
+            ui::pause::update_pause_confirm.run_if(in_state(states::GameState::Paused)),
         )
         .run();
 }
@@ -258,7 +282,7 @@ fn esc_and_confirm(
         match state.get() {
             Playing => next.set(Paused),
             Paused => next.set(Playing),
-            Settings | Shop => next.set(Menu),
+            Settings | Shop | Achievements => next.set(Menu),
             _ => {}
         }
     }

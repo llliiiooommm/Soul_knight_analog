@@ -447,6 +447,23 @@ mod tests {
     }
 
     #[test]
+    fn all_15_floors_valid_across_seeds() {
+        for base in [0u64, 1, 7, 42, 999] {
+            for floor in 0..crate::config::TOTAL_FLOORS as u64 {
+                let seed = base.wrapping_add(floor * 7919);
+                let l = generate(seed);
+                assert!(validate(&l), "base {base} floor {floor}: invalid layout");
+                assert!(l.rooms.len() >= 8);
+                // boss reachable & exactly one boss room
+                assert_eq!(
+                    l.rooms.iter().filter(|r| r.kind == RoomKind::Boss).count(),
+                    1
+                );
+            }
+        }
+    }
+
+    #[test]
     fn room_clear_on_last_death_only() {
         let mut t = RoomTracker::default();
         t.register(3);

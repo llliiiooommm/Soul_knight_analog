@@ -101,6 +101,7 @@ pub struct FloorState {
     pub pending_close: Option<usize>,
     pub chest_counter: usize,
     pub biome: usize,
+    pub visited: HashSet<usize>,
 }
 
 #[derive(Component)]
@@ -359,8 +360,10 @@ pub fn build_floor(
         pending_close: None,
         chest_counter: 0,
         biome: biome_idx,
+        visited: HashSet::new(),
     };
     state.doors_open = vec![true; state.layout.doors.len()];
+    state.visited.insert(state.layout.start);
 
     spawn_room_contents(
         commands, assets, stats, cleared, rng, &mut state, &mut grid, biome,
@@ -478,7 +481,7 @@ fn spawn_room_contents(
             }
             RoomKind::Combat | RoomKind::Boss => {
                 if room.kind == RoomKind::Combat {
-                    for _ in 0..rng.gen_range(2..=4) {
+                    for _ in 0..(2 + (stats.floor / 4).min(3)) {
                         let cand: Vec<(i32, i32)> = free
                             .iter()
                             .copied()
@@ -503,7 +506,7 @@ fn spawn_room_contents(
                     }
                 }
                 if biome.spikes && room.kind == RoomKind::Combat && !is_cleared {
-                    for _ in 0..rng.gen_range(0..=3) {
+                    for _ in 0..(1 + (stats.floor / 2).min(4)) {
                         let cand: Vec<(i32, i32)> = free
                             .iter()
                             .copied()
@@ -545,7 +548,7 @@ fn spawn_room_contents(
                     );
                     state.tracker.register(room.id);
                 } else {
-                    let count = 4 + rng.gen_range(0..=3);
+                    let count = 4 + (stats.floor / 3).min(4) + rng.gen_range(0..=2);
                     for _ in 0..count {
                         let cand: Vec<(i32, i32)> = free
                             .iter()
@@ -620,6 +623,7 @@ pub fn room_logic(
     if let Some(room_id) = current_id {
         if state.active_room != Some(room_id) {
             state.active_room = Some(room_id);
+            state.visited.insert(room_id);
             let kind = state.layout.rooms[room_id].kind;
             let combat = matches!(kind, RoomKind::Combat | RoomKind::Boss);
             if combat && !state.tracker.cleared.contains(&room_id) {

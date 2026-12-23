@@ -6,6 +6,16 @@ use bevy::prelude::*;
 pub const GAME_TITLE: &str = "Gunpowder Crypt";
 pub const SAVE_DIR_NAME: &str = "gunpowder_crypt";
 
+/// Campaign length: 15 playable floors, bosses at 5 / 10 / 15.
+pub const TOTAL_FLOORS: u8 = 15;
+/// Camera looks slightly above the player (player sits below screen centre).
+/// Fraction of the visible world height; NOT a zoom change.
+pub const CAMERA_OFFSET_FRAC: f32 = 0.12;
+/// Held / ground weapon sprites are drawn at 85% of their previous scale.
+pub const WEAPON_HOLD_SCALE: f32 = 0.85;
+/// Minimap pixels per world tile.
+pub const MINIMAP_TILE_PX: f32 = 2.0;
+
 // --- world geometry (pixels == world units) ---
 pub const TILE: f32 = 16.0;
 pub const ROOM_W: i32 = 15; // interior tiles
@@ -59,6 +69,7 @@ pub struct KeyMap {
     pub pause: KeyCode,
     pub confirm: KeyCode,
     pub screenshot: KeyCode,
+    pub minimap: KeyCode,
 }
 
 impl Default for KeyMap {
@@ -74,6 +85,7 @@ impl Default for KeyMap {
             pause: KeyCode::Escape,
             confirm: KeyCode::Enter,
             screenshot: KeyCode::F12,
+            minimap: KeyCode::KeyM,
         }
     }
 }
