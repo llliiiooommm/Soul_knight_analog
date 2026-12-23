@@ -272,10 +272,7 @@ mod tests {
         assert!(EliteKind::Armored.can_roll(mushroom));
         let mut rng = StdRng::seed_from_u64(11);
         for _ in 0..2000 {
-            assert_ne!(
-                roll_elite(&mut rng, 14, mushroom, 0),
-                Some(EliteKind::Fast)
-            );
+            assert_ne!(roll_elite(&mut rng, 14, mushroom, 0), Some(EliteKind::Fast));
         }
     }
 

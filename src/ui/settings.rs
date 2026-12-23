@@ -28,12 +28,23 @@ fn row(commands: &mut Commands, children: &[Entity]) -> Entity {
 }
 
 pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res<SaveData>) {
-    let root = fullscreen(&mut commands, Color::srgb(0.05, 0.04, 0.08));
-    commands.entity(root).insert(SettingsRoot);
-    let title = label(&mut commands, &assets, "Настройки", 40.0, TEXT_GOLD);
-
-    let vol_label = label(&mut commands, &assets, "Громкость:", 20.0, TEXT_MAIN);
-    let vol_down = button(&mut commands, &assets, "−", UiAction::VolDown, 50.0);
+    let root = crate::ui::screen::root(
+        &mut commands,
+        SettingsRoot,
+        "НАСТРОЙКИ",
+        UiAction::Back,
+        &assets,
+    );
+    let body = crate::ui::screen::panel(&mut commands, &assets, 760.0, 330.0);
+    let intro = label(
+        &mut commands,
+        &assets,
+        "Параметры подземелья",
+        18.0,
+        Color::srgb(0.65, 0.62, 0.7),
+    );
+    let vol_label = label(&mut commands, &assets, "Громкость", 20.0, TEXT_MAIN);
+    let vol_down = button(&mut commands, &assets, "−", UiAction::VolDown, 64.0);
     let vol_val = label(
         &mut commands,
         &assets,
@@ -42,10 +53,9 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         TEXT_GOLD,
     );
     commands.entity(vol_val).insert(VolumeText);
-    let vol_up = button(&mut commands, &assets, "+", UiAction::VolUp, 50.0);
+    let vol_up = button(&mut commands, &assets, "+", UiAction::VolUp, 64.0);
     let vol_row = row(&mut commands, &[vol_label, vol_down, vol_val, vol_up]);
-
-    let win_label = label(&mut commands, &assets, "Окно:", 20.0, TEXT_MAIN);
+    let win_label = label(&mut commands, &assets, "Размер окна", 20.0, TEXT_MAIN);
     let win_val = label(
         &mut commands,
         &assets,
@@ -59,18 +69,17 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         &assets,
         "Сменить",
         UiAction::WindowCycle,
-        270.0,
+        250.0,
     );
     let win_row = row(&mut commands, &[win_label, win_val, win_btn]);
-
-    let shake_label = label(&mut commands, &assets, "Тряска экрана:", 20.0, TEXT_MAIN);
+    let shake_label = label(&mut commands, &assets, "Тряска экрана", 20.0, TEXT_MAIN);
     let shake_val = label(
         &mut commands,
         &assets,
         if save.settings.shake {
-            "вкл"
+            "ВКЛ"
         } else {
-            "выкл"
+            "ВЫКЛ"
         },
         20.0,
         TEXT_GOLD,
@@ -81,14 +90,14 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         &assets,
         "Переключить",
         UiAction::ShakeToggle,
-        270.0,
+        250.0,
     );
     let shake_row = row(&mut commands, &[shake_label, shake_val, shake_btn]);
-
-    let back = button(&mut commands, &assets, "Назад", UiAction::Back, 220.0);
     commands
-        .entity(root)
-        .add_children(&[title, vol_row, win_row, shake_row, back]);
+        .entity(body)
+        .add_children(&[intro, vol_row, win_row, shake_row]);
+    let foot = crate::ui::screen::footer(&mut commands, &assets);
+    commands.entity(root).add_children(&[body, foot]);
 }
 
 pub fn update_settings(

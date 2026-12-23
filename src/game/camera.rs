@@ -138,8 +138,14 @@ mod tests {
             assert!((1..=6).contains(&z));
             if z > 1 {
                 let z = z as f32;
-                assert!(ROOM_PX_W * z <= w - HUD_RESERVE_LEFT - HUD_RESERVE_RIGHT, "{w}x{h}");
-                assert!(ROOM_PX_H * z <= h - HUD_RESERVE_TOP - HUD_RESERVE_BOTTOM, "{w}x{h}");
+                assert!(
+                    ROOM_PX_W * z <= w - HUD_RESERVE_LEFT - HUD_RESERVE_RIGHT,
+                    "{w}x{h}"
+                );
+                assert!(
+                    ROOM_PX_H * z <= h - HUD_RESERVE_TOP - HUD_RESERVE_BOTTOM,
+                    "{w}x{h}"
+                );
             }
         }
     }

@@ -1,166 +1,138 @@
-//! Main menu: title, run buttons, meta stats, controls and credits.
+//! Main menu screen: dungeon scene, logo, button column and overlay panels.
 
+use super::menu_btn::{logo, menu_button};
+use super::menu_foot::footer;
+use super::menu_fx::*;
+use super::menu_hud::right_column;
+use super::menu_scene::{build_scene, Stage};
 use crate::assets::GameAssets;
 use crate::save::SaveData;
 use crate::states::MenuRoot;
 use crate::ui::*;
 use bevy::prelude::*;
+use bevy::window::PrimaryWindow;
 
-pub fn spawn_menu(mut commands: Commands, assets: Res<GameAssets>, save: Res<SaveData>) {
-    let root = fullscreen(&mut commands, Color::srgb(0.05, 0.04, 0.08));
-    commands.entity(root).insert(MenuRoot);
+/// Window size the menu was laid out for; a change triggers a rebuild.
+#[derive(Component)]
+pub struct MenuSize(pub Vec2);
 
-    let title = label(&mut commands, &assets, "GUNPOWDER CRYPT", 58.0, TEXT_GOLD);
-    let subtitle = label(
-        &mut commands,
-        &assets,
-        "Пороховая крипта — roguelite-шутер по подземельям",
-        18.0,
-        TEXT_MAIN,
-    );
-    let new_game = button(
-        &mut commands,
-        &assets,
-        "Новая игра",
-        UiAction::NewRun,
-        260.0,
-    );
-    // spawned only when there is a run to continue: an unparented UI node
-    // would be drawn as a stray root in the top-left corner
-    let cont = save.run.is_some().then(|| {
-        button(
-            &mut commands,
-            &assets,
-            "Продолжить",
-            UiAction::Continue,
-            260.0,
-        )
-    });
-    let shop = button(
-        &mut commands,
-        &assets,
-        "Улучшения",
-        UiAction::OpenShop,
-        260.0,
-    );
-    let achievements = button(
-        &mut commands,
-        &assets,
-        "Достижения",
-        UiAction::OpenAchievements,
-        260.0,
-    );
-    let settings = button(
-        &mut commands,
-        &assets,
-        "Настройки",
-        UiAction::OpenSettings,
-        260.0,
-    );
-    let quit = button(&mut commands, &assets, "Выход", UiAction::Quit, 260.0);
+type WindowQuery<'w, 's> = Query<'w, 's, &'static Window, With<PrimaryWindow>>;
 
-    let m = &save.meta;
-    let stats = label(
-        &mut commands,
-        &assets,
-        &format!(
-            "Банк: {} монет   Забегов: {}   Побед: {}   Лучший этаж: {}   Убийств: {}",
-            m.bank,
-            m.runs,
-            m.wins,
-            m.best_floor + 1,
-            m.total_kills
-        ),
-        16.0,
-        TEXT_GOLD,
-    );
-    let controls = label(
-        &mut commands, &assets,
-        "WASD — движение · Мышь — прицел · ЛКМ — огонь · Space — рывок · E — взаимодействие · Q/колесо — смена оружия · Esc — пауза · F12 — скриншот",
-        14.0, Color::srgb(0.7, 0.68, 0.62),
-    );
-    let credits = label(
-        &mut commands, &assets,
-        "Графика: Larchrow · UI: chunkcraft · Иконки достижений: GTORAVERSE · Звук: oGnomo (CC0) · Шрифт: GGBot Public Pixel (CC0) · Credits: README.md",
-        12.0, Color::srgb(0.5, 0.48, 0.45),
-    );
+fn window_size(q: &WindowQuery) -> (f32, f32) {
+    q.single()
+        .map(|w| (w.width(), w.height()))
+        .unwrap_or((1280.0, 720.0))
+}
 
-    // recent achievements panel
-    let recent_panel = ui_panel(
-        &mut commands,
-        &assets,
-        Node {
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            width: Val::Px(460.0),
-            padding: UiRect::all(Val::Px(8.0)),
-            margin: UiRect::vertical(Val::Px(6.0)),
-            ..default()
-        },
-        false,
-    );
-    let recent_title = label(
-        &mut commands,
-        &assets,
-        "Недавно получено / Recent",
-        14.0,
-        TEXT_GOLD,
-    );
-    let mut recent_kids = vec![recent_title];
-    if save.ach.recent.is_empty() {
-        recent_kids.push(label(
-            &mut commands,
-            &assets,
-            "Пока нет достижений — начните забег!",
-            13.0,
-            Color::srgb(0.6, 0.6, 0.65),
-        ));
-    } else {
-        for &id in save.ach.recent.iter().take(3) {
-            let def = &crate::achievements::ACH_DEFS[id];
-            let row = commands
-                .spawn(Node {
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    ..default()
-                })
-                .id();
-            let img = assets
-                .ach_icons
-                .get(def.icon)
-                .cloned()
-                .unwrap_or_else(|| assets.gun(0));
-            let ic = commands
-                .spawn((
-                    ImageNode::new(img),
-                    Node {
-                        width: Val::Px(20.0),
-                        height: Val::Px(20.0),
-                        margin: UiRect::right(Val::Px(6.0)),
-                        ..default()
-                    },
-                ))
-                .id();
-            let nm = label(&mut commands, &assets, def.name, 13.0, TEXT_MAIN);
-            commands.entity(row).add_children(&[ic, nm]);
-            recent_kids.push(row);
+pub fn spawn_menu(
+    mut commands: Commands,
+    assets: Res<GameAssets>,
+    save: Res<SaveData>,
+    windows: WindowQuery,
+) {
+    let (w, h) = window_size(&windows);
+    build_menu(&mut commands, &assets, &save, w, h);
+}
+
+/// Rebuild the menu when the window is resized so the layout stays correct.
+pub fn relayout_menu(
+    mut commands: Commands,
+    assets: Res<GameAssets>,
+    save: Res<SaveData>,
+    windows: WindowQuery,
+    roots: Query<(Entity, &MenuSize), With<MenuRoot>>,
+) {
+    let (w, h) = window_size(&windows);
+    if w < 1.0 || h < 1.0 {
+        return;
+    }
+    for (e, s) in &roots {
+        if (s.0.x - w).abs() > 1.0 || (s.0.y - h).abs() > 1.0 {
+            commands.entity(e).despawn();
+            build_menu(&mut commands, &assets, &save, w, h);
         }
     }
-    commands.entity(recent_panel).add_children(&recent_kids);
+}
 
-    let mut children = vec![title, subtitle, new_game];
-    if let Some(cont) = cont {
-        children.push(cont);
+fn build_menu(commands: &mut Commands, a: &GameAssets, save: &SaveData, w: f32, h: f32) {
+    let m = Metrics::new(w, h);
+    let root = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            BackgroundColor(Color::srgb(0.04, 0.03, 0.07)),
+            MenuRoot,
+            MenuSize(Vec2::new(w, h)),
+        ))
+        .id();
+    let x = m.pad() * 2.0 + m.left_w();
+    let st = Stage {
+        x,
+        w: (w - x - m.pad()).max(m.t * 4.0),
+        y0: 2.0 * m.t,
+    };
+    build_scene(commands, root, a, m, st);
+    let left = left_column(commands, a, save, m);
+    let right = right_column(commands, a, save, m, st.w);
+    let foot = footer(commands, a, m);
+    commands.entity(root).add_children(&[left, right, foot]);
+}
+
+type Item = (&'static str, UiAction, &'static str, bool, Option<String>);
+
+fn left_column(commands: &mut Commands, a: &GameAssets, save: &SaveData, m: Metrics) -> Entity {
+    let col = commands
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(m.pad()),
+            top: Val::Px(m.pad()),
+            width: Val::Px(m.left_w()),
+            flex_direction: FlexDirection::Column,
+            ..default()
+        })
+        .id();
+    let gap = commands
+        .spawn(Node {
+            height: Val::Px(m.pad()),
+            ..default()
+        })
+        .id();
+    let mut kids = vec![logo(commands, a, m), gap];
+
+    // the continue button exists only when a run is saved
+    let mut items: Vec<Item> = Vec::new();
+    if let Some(run) = &save.run {
+        let info = format!("Этаж {}", run.floor as u32 + 1);
+        items.push((
+            "Продолжить",
+            UiAction::Continue,
+            "map.png",
+            true,
+            Some(info),
+        ));
     }
-    children.extend([
-        shop,
-        achievements,
-        settings,
-        quit,
-        recent_panel,
-        stats,
-        controls,
-        credits,
+    items.extend([
+        ("Новая игра", UiAction::NewRun, "sword.png", false, None),
+        ("Улучшения", UiAction::OpenShop, "bag.png", false, None),
+        (
+            "Достижения",
+            UiAction::OpenAchievements,
+            "star_full.png",
+            false,
+            None,
+        ),
+        ("Настройки", UiAction::OpenSettings, "gear.png", false, None),
+        ("Выход", UiAction::Quit, "x.png", false, None),
     ]);
-    commands.entity(root).add_children(&children);
+    for (label, action, icon, accent, detail) in items {
+        kids.push(menu_button(
+            commands, a, m, label, action, icon, accent, detail,
+        ));
+    }
+    commands.entity(col).add_children(&kids);
+    col
 }

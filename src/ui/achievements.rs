@@ -13,16 +13,15 @@ pub fn spawn_achievements(
     save: Res<SaveData>,
     signals: Res<RunSignals>,
 ) {
-    let root = fullscreen(&mut commands, Color::srgb(0.05, 0.04, 0.08));
-    commands.entity(root).insert(AchievementsRoot);
-    let unlocked = save.ach.unlocked.iter().filter(|&&u| u).count();
-    let title = label(
+    let root = crate::ui::screen::root(
         &mut commands,
+        AchievementsRoot,
+        "ДОСТИЖЕНИЯ",
+        UiAction::BackMenu,
         &assets,
-        "Достижения / Achievements",
-        34.0,
-        TEXT_GOLD,
     );
+    let unlocked = save.ach.unlocked.iter().filter(|&&u| u).count();
+    let title = crate::ui::screen::section_title(&mut commands, &assets, "Летопись крипты");
     let counter = label(
         &mut commands,
         &assets,
@@ -36,6 +35,9 @@ pub fn spawn_achievements(
             flex_wrap: FlexWrap::Wrap,
             justify_content: JustifyContent::Center,
             max_width: Val::Px(1240.0),
+            padding: UiRect::all(Val::Px(8.0)),
+            row_gap: Val::Px(4.0),
+            column_gap: Val::Px(4.0),
             ..default()
         })
         .id();
@@ -47,7 +49,7 @@ pub fn spawn_achievements(
             &mut commands,
             &assets,
             Node {
-                width: Val::Px(230.0),
+                width: Val::Px(250.0),
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 padding: UiRect::all(Val::Px(6.0)),
@@ -124,7 +126,7 @@ pub fn spawn_achievements(
         cards.push(card);
     }
     commands.entity(grid).add_children(&cards);
-    let back = button(&mut commands, &assets, "В меню", UiAction::BackMenu, 220.0);
+    let back = crate::ui::screen::footer(&mut commands, &assets);
     commands
         .entity(root)
         .add_children(&[title, counter, grid, back]);

@@ -15,15 +15,15 @@ pub struct PermLevelText(pub u8);
 pub struct PermCostText(pub u8);
 
 pub fn spawn_shop(mut commands: Commands, assets: Res<GameAssets>, save: Res<SaveData>) {
-    let root = fullscreen(&mut commands, Color::srgb(0.05, 0.04, 0.08));
-    commands.entity(root).insert(ShopRoot);
-    let title = label(
+    let root = crate::ui::screen::root(
         &mut commands,
+        ShopRoot,
+        "УЛУЧШЕНИЯ",
+        UiAction::BackMenu,
         &assets,
-        "Постоянные улучшения",
-        38.0,
-        TEXT_GOLD,
     );
+    let title =
+        crate::ui::screen::section_title(&mut commands, &assets, "Арсенал постоянных улучшений");
     let bank = label(
         &mut commands,
         &assets,
@@ -32,6 +32,7 @@ pub fn spawn_shop(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
         TEXT_GOLD,
     );
     commands.entity(bank).insert(BankText);
+    let body = crate::ui::screen::panel(&mut commands, &assets, 920.0, 360.0);
     let mut children = vec![title, bank];
     for (i, def) in PERMS.iter().enumerate() {
         let ic = icon(&mut commands, &assets, def.icon, 32.0);
@@ -77,9 +78,9 @@ pub fn spawn_shop(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
             .id();
         children.push(r);
     }
-    let back = button(&mut commands, &assets, "Назад", UiAction::BackMenu, 220.0);
-    children.push(back);
-    commands.entity(root).add_children(&children);
+    commands.entity(body).add_children(&children);
+    let foot = crate::ui::screen::footer(&mut commands, &assets);
+    commands.entity(root).add_children(&[body, foot]);
 }
 
 pub fn update_shop(

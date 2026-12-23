@@ -95,6 +95,7 @@ fn main() {
                 }),
         )
         .insert_resource(WinitSettings::game())
+        .add_plugins(ui::menu_anim::MenuFxPlugin)
         .init_state::<states::GameState>()
         .add_event::<audio::SfxEvent>()
         .add_event::<ui::UiClickEvent>()
@@ -121,6 +122,10 @@ fn main() {
                 run::cleanup_hud,
                 unpause_time,
             ),
+        )
+        .add_systems(
+            Update,
+            ui::menu::relayout_menu.run_if(in_state(states::GameState::Menu)),
         )
         .add_systems(
             OnExit(states::GameState::Menu),

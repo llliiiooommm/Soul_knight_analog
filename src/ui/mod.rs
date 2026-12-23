@@ -3,8 +3,19 @@
 pub mod achievements;
 pub mod hud;
 pub mod menu;
+pub mod menu_anim;
+pub mod menu_atmo;
+pub mod menu_btn;
+pub mod menu_foot;
+pub mod menu_fx;
+pub mod menu_hud;
+pub mod menu_life;
+pub mod menu_props;
+pub mod menu_scene;
+pub mod menu_stage;
 pub mod pause;
 pub mod results;
+pub mod screen;
 pub mod settings;
 pub mod shop;
 pub mod toast;
@@ -32,6 +43,7 @@ pub enum UiAction {
     OpenSettings,
     Quit,
     BackMenu,
+    Back,
     Resume,
     ToMenu,
     Retry,
@@ -44,7 +56,6 @@ pub enum UiAction {
     PauseGame,
     OpenAchievements,
     OpenSettingsFromPause,
-    Back,
     ConfirmToMenu,
     CancelToMenu,
     ToggleMinimap,
