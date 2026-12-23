@@ -15,6 +15,8 @@ use crate::audio::SfxEvent;
 use crate::save::{self, SaveData};
 use crate::states::GameState;
 use bevy::prelude::*;
+use bevy::sprite::{BorderRect, SliceScaleMode, TextureSlicer};
+use bevy::ui::widget::NodeImageMode;
 use bevy::window::PrimaryWindow;
 
 pub const BTN_BASE: Color = Color::srgb(0.16, 0.13, 0.22);
@@ -51,6 +53,16 @@ pub enum UiAction {
 #[derive(Event)]
 pub struct UiClickEvent(pub UiAction);
 
+/// Images a sprite button swaps between. Buttons without a skin only get a
+/// colour tint on hover/press (e.g. round icon buttons whose image is driven
+/// by game state).
+#[derive(Component, Clone)]
+pub struct ButtonSkin {
+    pub normal: Handle<Image>,
+    pub hover: Handle<Image>,
+    pub pressed: Handle<Image>,
+}
+
 /// where the Settings screen should return to (Menu or Paused)
 #[derive(Resource, Clone, Copy)]
 pub struct SettingsReturn(pub GameState);
@@ -64,6 +76,29 @@ impl Default for SettingsReturn {
 #[derive(Resource, Default)]
 pub struct PauseConfirm(pub bool);
 
+/// Button height in UI px: the 16 px sprite drawn at an exact 3x scale.
+pub const BTN_H: f32 = 48.0;
+const BTN_SCALE: f32 = 3.0;
+const BTN_BORDER_PX: f32 = 4.0;
+/// 48x48 panel sprite: ornate frame is 9 px thick, drawn at 2x.
+const PANEL_BORDER_PX: f32 = 9.0;
+const PANEL_SCALE: f32 = 2.0;
+
+/// 9-slice mode for the 48x16 button sprite: corners keep their pixel size
+/// (3x), only the flat middle stretches with the button width.
+fn button_image(image: Handle<Image>) -> ImageNode {
+    ImageNode {
+        image,
+        image_mode: NodeImageMode::Sliced(TextureSlicer {
+            border: BorderRect::all(BTN_BORDER_PX),
+            center_scale_mode: SliceScaleMode::Stretch,
+            sides_scale_mode: SliceScaleMode::Stretch,
+            max_corner_scale: BTN_SCALE,
+        }),
+        ..default()
+    }
+}
+
 pub fn button(
     commands: &mut Commands,
     assets: &GameAssets,
@@ -71,19 +106,39 @@ pub fn button(
     action: UiAction,
     width: f32,
 ) -> Entity {
+    button_sized(commands, assets, label, action, width, BTN_H, 19.0)
+}
+
+/// Sprite button with an explicit height. The 9-slice corners scale with the
+/// height (16 px sprite: 48 -> 3x, 32 -> 2x), so small buttons stay crisp.
+pub fn button_sized(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    label: &str,
+    action: UiAction,
+    width: f32,
+    height: f32,
+    font_size: f32,
+) -> Entity {
     commands
         .spawn((
             Button,
             Node {
                 width: Val::Px(width),
-                height: Val::Px(42.0),
+                height: Val::Px(height),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
-                margin: UiRect::all(Val::Px(5.0)),
+                margin: UiRect::all(Val::Px(3.0)),
+                padding: UiRect::bottom(Val::Px(height / 12.0)),
                 ..default()
             },
             BackgroundColor(Color::NONE),
-            ImageNode::new(assets.ui_button.clone()),
+            button_image(assets.ui_button.clone()),
+            ButtonSkin {
+                normal: assets.ui_button.clone(),
+                hover: assets.ui_button.clone(),
+                pressed: assets.ui_button_pressed.clone(),
+            },
             action,
         ))
         .with_children(|p| {
@@ -91,13 +146,144 @@ pub fn button(
                 Text::new(label),
                 TextFont {
                     font: assets.font_bold.clone(),
-                    font_size: 19.0,
+                    font_size,
                     ..default()
                 },
                 TextColor(TEXT_MAIN),
             ));
         })
         .id()
+}
+
+/// Inner padding for panels drawn with the 2x ornate frame (frame is 18 px
+/// thick on screen); smaller paddings make the content overlap the frame.
+pub const HUD_PAD: f32 = 20.0;
+/// Height of a status bar: the 16 px bar frame sprite drawn at 2x.
+pub const BAR_H: f32 = 32.0;
+const BAR_SCALE: f32 = 2.0;
+const SLOT_BORDER_PX: f32 = 3.0;
+
+/// Status bar built on the kit's bar frame sprite (9-sliced). Returns
+/// `(frame, fill)`; the caller sets `fill`'s width in percent to show a value.
+pub fn status_bar(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    width: f32,
+    color: Color,
+) -> (Entity, Entity) {
+    let frame = commands
+        .spawn((
+            Node {
+                width: Val::Px(width),
+                height: Val::Px(BAR_H),
+                margin: UiRect::vertical(Val::Px(2.0)),
+                ..default()
+            },
+            ImageNode {
+                image: assets.ui_bar_frame.clone(),
+                image_mode: NodeImageMode::Sliced(TextureSlicer {
+                    // 3 px of side frame; 5 px = 3 transparent + outline + gold
+                    border: BorderRect {
+                        left: 3.0,
+                        right: 3.0,
+                        top: 5.0,
+                        bottom: 5.0,
+                    },
+                    center_scale_mode: SliceScaleMode::Stretch,
+                    sides_scale_mode: SliceScaleMode::Stretch,
+                    max_corner_scale: BAR_SCALE,
+                }),
+                ..default()
+            },
+        ))
+        .id();
+    // the sprite's interior: 3 px from the sides, rows 6..=9 of 16
+    let track = commands
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(3.0 * BAR_SCALE),
+            right: Val::Px(3.0 * BAR_SCALE),
+            top: Val::Px(6.0 * BAR_SCALE),
+            bottom: Val::Px(6.0 * BAR_SCALE),
+            ..default()
+        })
+        .id();
+    let fill = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                ..default()
+            },
+            BackgroundColor(color),
+        ))
+        .id();
+    commands.entity(track).add_child(fill);
+    commands.entity(frame).add_child(track);
+    (frame, fill)
+}
+
+/// 9-sliced slot frame (item / weapon slot background).
+pub fn slot_frame(image: Handle<Image>) -> ImageNode {
+    ImageNode {
+        image,
+        image_mode: NodeImageMode::Sliced(TextureSlicer {
+            border: BorderRect::all(SLOT_BORDER_PX),
+            center_scale_mode: SliceScaleMode::Stretch,
+            sides_scale_mode: SliceScaleMode::Stretch,
+            max_corner_scale: 3.0,
+        }),
+        ..default()
+    }
+}
+
+/// Square icon button: the kit's slot frame (hover = selected frame) with an
+/// icon from `game/ui` centred inside. `size` should be a multiple of 16.
+pub fn slot_button(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    icon_name: &str,
+    action: UiAction,
+    size: f32,
+    icon_size: f32,
+) -> Entity {
+    let pick = |name: &str| {
+        assets
+            .ui_icons
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| assets.ui_button.clone())
+    };
+    let normal = pick("slot_normal.png");
+    let hover = pick("slot_selected.png");
+    let btn = commands
+        .spawn((
+            Button,
+            Node {
+                width: Val::Px(size),
+                height: Val::Px(size),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            ImageNode::new(normal.clone()),
+            ButtonSkin {
+                normal,
+                hover: hover.clone(),
+                pressed: hover,
+            },
+            action,
+        ))
+        .id();
+    let ic = ui_icon(commands, assets, icon_name, icon_size);
+    commands.entity(ic).insert(Node {
+        width: Val::Px(icon_size),
+        height: Val::Px(icon_size),
+        ..default()
+    });
+    commands.entity(btn).add_child(ic);
+    btn
 }
 
 pub fn label(
@@ -166,8 +352,18 @@ pub fn ui_panel(commands: &mut Commands, assets: &GameAssets, node: Node, wood: 
     } else {
         assets.ui_panel.clone()
     };
+    let image = ImageNode {
+        image: img,
+        image_mode: NodeImageMode::Sliced(TextureSlicer {
+            border: BorderRect::all(PANEL_BORDER_PX),
+            center_scale_mode: SliceScaleMode::Stretch,
+            sides_scale_mode: SliceScaleMode::Stretch,
+            max_corner_scale: PANEL_SCALE,
+        }),
+        ..default()
+    };
     commands
-        .spawn((node, ImageNode::new(img), BackgroundColor(Color::NONE)))
+        .spawn((node, image, BackgroundColor(Color::NONE)))
         .id()
 }
 
@@ -191,36 +387,65 @@ pub fn ui_icon(commands: &mut Commands, assets: &GameAssets, name: &str, size: f
         .id()
 }
 
-/// hover/press visuals + click events for every screen
+const CARD_HOVER: Color = Color::srgb(0.24, 0.2, 0.34);
+const CARD_PRESSED: Color = Color::srgb(0.1, 0.08, 0.15);
+const TINT_HOVER: Color = Color::srgb(1.18, 1.18, 1.18);
+const TINT_PRESSED: Color = Color::srgb(0.8, 0.8, 0.8);
+
+/// hover/press visuals + click events for every screen.
+/// Sprite buttons swap their image through `ButtonSkin` (if present) and are
+/// tinted; plain buttons (upgrade cards, no `ImageNode`) change their
+/// background colour instead.
 pub fn button_visuals(
-    assets: Res<GameAssets>,
     mut q: Query<
         (
             &Interaction,
             &mut BackgroundColor,
-            &mut ImageNode,
+            Option<&mut ImageNode>,
+            Option<&ButtonSkin>,
             &UiAction,
         ),
         Changed<Interaction>,
     >,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
     mut clicks: EventWriter<UiClickEvent>,
     mut sfx: EventWriter<SfxEvent>,
 ) {
-    for (interaction, mut bg, mut image, action) in &mut q {
-        match *interaction {
-            Interaction::Pressed => {
+    for (interaction, mut bg, image, skin, action) in &mut q {
+        if *interaction == Interaction::Pressed {
+            clicks.write(UiClickEvent(*action));
+            sfx.write(SfxEvent::new("click"));
+            // the click belongs to the UI: do not let a held LMB fire the
+            // weapon once the game resumes
+            mouse.reset(MouseButton::Left);
+        }
+        match image {
+            Some(mut img) => {
                 *bg = Color::NONE.into();
-                image.image = assets.ui_button_pressed.clone();
-                clicks.write(UiClickEvent(*action));
-                sfx.write(SfxEvent::new("click"));
+                let (tint, swap) = match *interaction {
+                    Interaction::Pressed => (
+                        if skin.is_some() {
+                            Color::WHITE
+                        } else {
+                            TINT_PRESSED
+                        },
+                        skin.map(|s| &s.pressed),
+                    ),
+                    Interaction::Hovered => (TINT_HOVER, skin.map(|s| &s.hover)),
+                    Interaction::None => (Color::WHITE, skin.map(|s| &s.normal)),
+                };
+                if let Some(handle) = swap {
+                    img.image = handle.clone();
+                }
+                img.color = tint;
             }
-            Interaction::Hovered => {
-                *bg = Color::srgb(0.12, 0.12, 0.16).into();
-                image.image = assets.ui_button.clone();
-            }
-            Interaction::None => {
-                *bg = Color::NONE.into();
-                image.image = assets.ui_button.clone();
+            None => {
+                *bg = match *interaction {
+                    Interaction::Pressed => CARD_PRESSED,
+                    Interaction::Hovered => CARD_HOVER,
+                    Interaction::None => BTN_BASE,
+                }
+                .into();
             }
         }
     }

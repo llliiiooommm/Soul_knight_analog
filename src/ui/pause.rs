@@ -7,6 +7,8 @@ use bevy::prelude::*;
 
 #[derive(Component)]
 pub struct PauseConfirmPanel;
+#[derive(Component)]
+pub struct PauseMainPanel;
 
 pub fn spawn_pause(mut commands: Commands, assets: Res<GameAssets>) {
     let root = fullscreen(&mut commands, PANEL_BG);
@@ -58,6 +60,7 @@ pub fn spawn_pause(mut commands: Commands, assets: Res<GameAssets>) {
         13.0,
         Color::srgb(0.7, 0.68, 0.62),
     );
+    commands.entity(col).insert(PauseMainPanel);
     commands
         .entity(col)
         .add_children(&[title, resume, settings, to_menu, quit, controls]);
@@ -90,29 +93,44 @@ pub fn spawn_pause(mut commands: Commands, assets: Res<GameAssets>) {
         &assets,
         "Да, в меню",
         UiAction::ConfirmToMenu,
-        200.0,
+        250.0,
     );
     let no = button(
         &mut commands,
         &assets,
         "Отмена",
         UiAction::CancelToMenu,
-        200.0,
+        250.0,
     );
     commands.entity(confirm).add_children(&[q, yes, no]);
 
     commands.entity(root).add_children(&[col, confirm]);
 }
 
+/// Show the confirmation panel and hide the main pause column while it is open,
+/// so the buttons underneath cannot be clicked through the dialog.
 pub fn update_pause_confirm(
     confirm: Res<PauseConfirm>,
-    mut q: Query<&mut Visibility, With<PauseConfirmPanel>>,
+    mut confirm_q: Query<&mut Visibility, With<PauseConfirmPanel>>,
+    mut main_q: Query<&mut Visibility, (With<PauseMainPanel>, Without<PauseConfirmPanel>)>,
 ) {
-    for mut vis in &mut q {
+    for mut vis in &mut confirm_q {
         *vis = if confirm.0 {
             Visibility::Inherited
         } else {
             Visibility::Hidden
         };
     }
+    for mut vis in &mut main_q {
+        *vis = if confirm.0 {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
+    }
+}
+
+/// The confirmation must never survive leaving the pause screen (e.g. Esc).
+pub fn reset_pause_confirm(mut confirm: ResMut<PauseConfirm>) {
+    confirm.0 = false;
 }

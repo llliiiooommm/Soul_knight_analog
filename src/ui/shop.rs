@@ -63,12 +63,13 @@ pub fn spawn_shop(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
             &assets,
             "Купить",
             UiAction::BuyPerm(i as u8),
-            120.0,
+            170.0,
         );
         let r = commands
             .spawn(Node {
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
+                column_gap: Val::Px(18.0),
                 margin: UiRect::vertical(Val::Px(6.0)),
                 ..default()
             })

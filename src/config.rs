@@ -14,7 +14,7 @@ pub const CAMERA_OFFSET_FRAC: f32 = 0.12;
 /// Held / ground weapon sprites are drawn at 85% of their previous scale.
 pub const WEAPON_HOLD_SCALE: f32 = 0.85;
 /// Minimap pixels per world tile.
-pub const MINIMAP_TILE_PX: f32 = 2.0;
+pub const MINIMAP_TILE_PX: f32 = 3.0;
 
 // --- world geometry (pixels == world units) ---
 pub const TILE: f32 = 16.0;

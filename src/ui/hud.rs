@@ -57,7 +57,7 @@ fn panel(
             top: top.map(Val::Px).unwrap_or(Val::Auto),
             bottom: bottom.map(Val::Px).unwrap_or(Val::Auto),
             flex_direction: FlexDirection::Column,
-            padding: UiRect::all(Val::Px(8.0)),
+            padding: UiRect::all(Val::Px(HUD_PAD)),
             ..default()
         },
         false,
@@ -65,31 +65,16 @@ fn panel(
 }
 
 fn bar(commands: &mut Commands, assets: &GameAssets, width: f32, color: Color) -> (Entity, Entity) {
-    let bg = commands
-        .spawn((
-            Node {
-                width: Val::Px(width),
-                height: Val::Px(12.0),
-                margin: UiRect::vertical(Val::Px(3.0)),
-                ..default()
-            },
-            ImageNode::new(assets.ui_bar_frame.clone()),
-            BackgroundColor(Color::srgb(0.15, 0.12, 0.2)),
-        ))
-        .id();
-    let fill = commands
-        .spawn((
-            Node {
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                ..default()
-            },
-            BackgroundColor(color),
-        ))
-        .id();
-    commands.entity(bg).add_child(fill);
-    (bg, fill)
+    status_bar(commands, assets, width, color)
 }
+
+/// Width of the minimap image in UI px (whole floor grid, `MINIMAP_TILE_PX` per tile).
+fn minimap_w() -> f32 {
+    crate::config::GRID_COLS as f32 * crate::config::PITCH_X as f32 * crate::config::MINIMAP_TILE_PX
+}
+
+/// Vertical gap between the minimap panel and the hp panel below it.
+const HUD_GAP: f32 = 12.0;
 
 pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
     let root = commands
@@ -103,8 +88,31 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
         ))
         .id();
 
-    // top-left: minimap (added below), then hp + coins under it
-    let tl = panel(commands, assets, Some(10.0), None, Some(150.0), None);
+    // top-left column: minimap, a small gap, then hp + coins under it
+    let mw = minimap_w();
+    let left = commands
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(10.0),
+            top: Val::Px(10.0),
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(HUD_GAP),
+            ..default()
+        })
+        .id();
+    spawn_minimap(commands, assets, left);
+    let tl = ui_panel(
+        commands,
+        assets,
+        Node {
+            flex_direction: FlexDirection::Column,
+            width: Val::Px(mw + 2.0 * HUD_PAD),
+            padding: UiRect::all(Val::Px(HUD_PAD)),
+            ..default()
+        },
+        false,
+    );
+    commands.entity(left).add_child(tl);
     let hp_row = commands
         .spawn(Node {
             flex_direction: FlexDirection::Row,
@@ -112,11 +120,11 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
             ..default()
         })
         .id();
-    let heart_ic = ui_icon(commands, assets, "heart_full.png", 20.0);
+    let heart_ic = ui_icon(commands, assets, "heart_full.png", 32.0);
     let hp_text = label(commands, assets, "HP", 17.0, TEXT_MAIN);
     commands.entity(hp_text).insert(HpText);
     commands.entity(hp_row).add_children(&[heart_ic, hp_text]);
-    let (hp_bg, hp_fill) = bar(commands, assets, 170.0, Color::srgb(0.85, 0.3, 0.3));
+    let (hp_bg, hp_fill) = bar(commands, assets, mw, Color::srgb(0.85, 0.3, 0.3));
     commands.entity(hp_fill).insert(HpBarFill);
     let coin_row = commands
         .spawn(Node {
@@ -125,7 +133,7 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
             ..default()
         })
         .id();
-    let coin_ic = ui_icon(commands, assets, "coin.png", 20.0);
+    let coin_ic = ui_icon(commands, assets, "coin.png", 32.0);
     let coin_text = label(commands, assets, "0", 17.0, TEXT_GOLD);
     commands.entity(coin_text).insert(CoinText);
     commands
@@ -134,7 +142,7 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
     commands.entity(tl).add_children(&[hp_row, hp_bg, coin_row]);
 
     // top-right: floor + upgrades (below the pause button)
-    let tr = panel(commands, assets, None, Some(10.0), Some(60.0), None);
+    let tr = panel(commands, assets, None, Some(10.0), Some(70.0), None);
     let floor_text = label(commands, assets, "Этаж 1", 17.0, TEXT_GOLD);
     commands.entity(floor_text).insert(FloorText);
     let up_row = commands
@@ -165,12 +173,31 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
             Node {
                 width: Val::Px(40.0),
                 height: Val::Px(32.0),
-                margin: UiRect::right(Val::Px(8.0)),
                 ..default()
             },
             WeaponIcon,
         ))
         .id();
+    // weapon sits in the kit's selected-slot frame
+    let slot_img = assets
+        .ui_icons
+        .get("slot_selected.png")
+        .cloned()
+        .unwrap_or_else(|| assets.gun(0));
+    let wslot = commands
+        .spawn((
+            Node {
+                width: Val::Px(64.0),
+                height: Val::Px(64.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                margin: UiRect::right(Val::Px(12.0)),
+                ..default()
+            },
+            slot_frame(slot_img),
+        ))
+        .id();
+    commands.entity(wslot).add_child(wicon);
     let wcol = commands
         .spawn(Node {
             flex_direction: FlexDirection::Column,
@@ -189,12 +216,12 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
         Color::srgb(0.65, 0.62, 0.58),
     );
     commands.entity(wcol).add_children(&[wname, wstats, whint]);
-    commands.entity(wrow).add_children(&[wicon, wcol]);
+    commands.entity(wrow).add_children(&[wslot, wcol]);
     commands.entity(bl).add_child(wrow);
     // bottom-right: dash
     let br = panel(commands, assets, None, Some(10.0), None, Some(10.0));
     let dash_text = label(commands, assets, "Рывок (Space)", 14.0, TEXT_MAIN);
-    let (dash_bg, dash_fill) = bar(commands, assets, 130.0, Color::srgb(0.4, 0.75, 0.9));
+    let (dash_bg, dash_fill) = bar(commands, assets, 200.0, Color::srgb(0.4, 0.75, 0.9));
     commands.entity(dash_fill).insert(DashBarFill);
     commands.entity(br).add_children(&[dash_text, dash_bg]);
 
@@ -238,8 +265,7 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
 
     commands
         .entity(root)
-        .add_children(&[tl, tr, bl, br, hint, boss_panel]);
-    spawn_minimap(commands, assets, root);
+        .add_children(&[left, tr, bl, br, hint, boss_panel]);
     spawn_pause_button(commands, assets, root);
 }
 
@@ -380,7 +406,7 @@ pub struct MinimapDot;
 #[derive(Component)]
 pub struct MinimapRoom;
 
-pub const MM_PAD: f32 = 6.0;
+pub const MM_PAD: f32 = HUD_PAD;
 
 pub fn spawn_minimap(commands: &mut Commands, assets: &GameAssets, parent: Entity) {
     let mw = crate::config::GRID_COLS as f32
@@ -393,9 +419,6 @@ pub fn spawn_minimap(commands: &mut Commands, assets: &GameAssets, parent: Entit
         commands,
         assets,
         Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(10.0),
-            top: Val::Px(10.0),
             flex_direction: FlexDirection::Column,
             padding: UiRect::all(Val::Px(MM_PAD)),
             ..default()
@@ -411,8 +434,16 @@ pub fn spawn_minimap(commands: &mut Commands, assets: &GameAssets, parent: Entit
             ..default()
         })
         .id();
-    let title = label(commands, assets, "Карта", 13.0, TEXT_GOLD);
-    let toggle = button(commands, assets, "M", UiAction::ToggleMinimap, 34.0);
+    let title = label(commands, assets, "Карта", 16.0, TEXT_GOLD);
+    let toggle = button_sized(
+        commands,
+        assets,
+        "M",
+        UiAction::ToggleMinimap,
+        44.0,
+        32.0,
+        14.0,
+    );
     commands.entity(header).add_children(&[title, toggle]);
     let body = commands
         .spawn((
@@ -440,7 +471,7 @@ pub fn spawn_minimap(commands: &mut Commands, assets: &GameAssets, parent: Entit
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                border: UiRect::all(Val::Px(1.0)),
+                border: UiRect::all(Val::Px(2.0)),
                 ..default()
             },
             BorderColor(Color::srgb(1.0, 0.85, 0.4)),
@@ -452,8 +483,8 @@ pub fn spawn_minimap(commands: &mut Commands, assets: &GameAssets, parent: Entit
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                width: Val::Px(4.0),
-                height: Val::Px(4.0),
+                width: Val::Px(6.0),
+                height: Val::Px(6.0),
                 ..default()
             },
             BackgroundColor(Color::srgb(0.4, 1.0, 0.6)),
@@ -562,19 +593,29 @@ pub fn update_minimap(
     floor: Res<FloorState>,
     mut mm: ResMut<MinimapState>,
     player_q: Query<&Transform, With<Player>>,
-    mut body_q: Query<&mut Visibility, (With<MinimapBody>, Without<MinimapRoom>)>,
+    mut body_q: Query<
+        (&mut Visibility, &mut Node),
+        (With<MinimapBody>, Without<MinimapRoom>, Without<MinimapDot>),
+    >,
     mut room_vis_q: Query<&mut Visibility, (With<MinimapRoom>, Without<MinimapBody>)>,
-    mut dot_q: Query<&mut Node, (With<MinimapDot>, Without<MinimapRoom>)>,
-    mut room_q: Query<&mut Node, (With<MinimapRoom>, Without<MinimapDot>)>,
+    mut dot_q: Query<&mut Node, (With<MinimapDot>, Without<MinimapRoom>, Without<MinimapBody>)>,
+    mut room_q: Query<&mut Node, (With<MinimapRoom>, Without<MinimapDot>, Without<MinimapBody>)>,
 ) {
     if keys.just_pressed(keymap.minimap) {
         mm.collapsed = !mm.collapsed;
     }
-    for mut vis in &mut body_q {
+    // a collapsed map gives its space back (Display::None), so the panel
+    // shrinks to just the header instead of staying an empty frame
+    for (mut vis, mut node) in &mut body_q {
         *vis = if mm.collapsed {
             Visibility::Hidden
         } else {
             Visibility::Inherited
+        };
+        node.display = if mm.collapsed {
+            Display::None
+        } else {
+            Display::Flex
         };
     }
     if mm.collapsed {
@@ -609,11 +650,23 @@ pub fn update_minimap(
 
 /// visible pause button in the HUD (top-right)
 pub fn spawn_pause_button(commands: &mut Commands, assets: &GameAssets, parent: Entity) {
-    let btn = button(commands, assets, "II", UiAction::PauseGame, 44.0);
+    // 16 px slot sprite drawn at an exact 4x, kit pause icon inside at 2x
+    let btn = slot_button(
+        commands,
+        assets,
+        "pause.png",
+        UiAction::PauseGame,
+        64.0,
+        32.0,
+    );
     commands.entity(btn).insert(Node {
         position_type: PositionType::Absolute,
         right: Val::Px(10.0),
         top: Val::Px(10.0),
+        width: Val::Px(64.0),
+        height: Val::Px(64.0),
+        justify_content: JustifyContent::Center,
+        align_items: AlignItems::Center,
         ..default()
     });
     commands.entity(parent).add_child(btn);

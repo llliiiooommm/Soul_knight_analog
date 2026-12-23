@@ -16,7 +16,11 @@ elif [[ -n "$(find "$ROOT/src" "$ROOT/Cargo.toml" "$ROOT/Cargo.lock" -newer "$BI
 fi
 
 if [[ "$need_build" -eq 1 ]]; then
-    echo "[Copy_soul_knight] release binary missing or stale -> cargo build --release"
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "[Copy_soul_knight] ERROR: Rust (cargo) is not installed. Install it from https://rustup.rs and run again." >&2
+        exit 1
+    fi
+    echo "[Copy_soul_knight] release binary missing or stale -> cargo build --release (first build takes a few minutes)"
     if ! cargo build --release; then
         echo "[Copy_soul_knight] ERROR: release build failed" >&2
         exit 1

@@ -145,7 +145,11 @@ fn main() {
         )
         .add_systems(
             OnExit(states::GameState::Paused),
-            (states::despawn_with::<states::PauseRoot>, unpause_time),
+            (
+                states::despawn_with::<states::PauseRoot>,
+                unpause_time,
+                ui::pause::reset_pause_confirm,
+            ),
         )
         .add_systems(
             OnEnter(states::GameState::Upgrade),
@@ -180,7 +184,7 @@ fn main() {
         .add_systems(
             Update,
             (
-                ui::button_visuals,
+                ui::button_visuals.before(game::player::player_control),
                 ui::handle_actions,
                 audio::play_sfx,
                 anim::tick_animations,
