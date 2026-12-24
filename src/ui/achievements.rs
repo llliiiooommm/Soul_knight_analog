@@ -5,7 +5,11 @@ use crate::assets::GameAssets;
 use crate::save::SaveData;
 use crate::states::AchievementsRoot;
 use crate::ui::*;
+use bevy::input::mouse::MouseWheel;
 use bevy::prelude::*;
+
+#[derive(Component)]
+pub struct AchievementGrid;
 
 pub fn spawn_achievements(
     mut commands: Commands,
@@ -39,12 +43,15 @@ pub fn spawn_achievements(
             flex_wrap: FlexWrap::Wrap,
             justify_content: JustifyContent::Center,
             width: Val::Percent(100.0),
-            max_width: Val::Px(1180.0),
-            padding: UiRect::all(Val::Px(8.0)),
-            row_gap: Val::Px(10.0),
-            column_gap: Val::Px(10.0),
+            max_width: Val::Px(1420.0),
+            flex_grow: 1.0,
+            overflow: Overflow::scroll_y(),
+            padding: UiRect::all(Val::Px(10.0)),
+            row_gap: Val::Px(14.0),
+            column_gap: Val::Px(14.0),
             ..default()
         })
+        .insert(AchievementGrid)
         .id();
     let mut cards = vec![];
     for (id, def) in ACH_DEFS.iter().enumerate() {
@@ -55,13 +62,17 @@ pub fn spawn_achievements(
             &assets,
             Node {
                 width: Val::Px(270.0),
-                min_height: Val::Px(190.0),
+                min_width: Val::Px(220.0),
+                max_width: Val::Px(330.0),
+                min_height: Val::Px(196.0),
+                flex_grow: 1.0,
+                flex_shrink: 0.0,
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 padding: UiRect::all(Val::Px(12.0)),
                 ..default()
             },
-            false,
+            true,
         );
         let icon_img = assets
             .ach_icons
@@ -152,4 +163,19 @@ pub fn spawn_achievements(
     commands
         .entity(root)
         .add_children(&[title, counter, grid, back]);
+}
+
+/// The grid is intentionally scrollable on compact windows. Mouse-wheel input
+/// is kept local to this screen and does not affect gameplay state.
+pub fn scroll_achievements(
+    mut wheel: EventReader<MouseWheel>,
+    mut grid: Query<&mut ScrollPosition, With<AchievementGrid>>,
+) {
+    let dy: f32 = wheel.read().map(|event| event.y).sum();
+    if dy == 0.0 {
+        return;
+    }
+    for mut scroll in &mut grid {
+        scroll.offset_y = (scroll.offset_y - dy * 48.0).max(0.0);
+    }
 }

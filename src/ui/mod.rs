@@ -483,7 +483,11 @@ pub fn handle_actions(
     for ev in clicks.read() {
         match ev.0 {
             UiAction::NewRun | UiAction::Retry => {
-                run_request.pending = Some(crate::run::RunMode::New(None));
+                run_request.pending = Some(if matches!(ev.0, UiAction::Retry) {
+                    crate::run::RunMode::Retry
+                } else {
+                    crate::run::RunMode::New(None)
+                });
                 next.set(GameState::Playing);
             }
             UiAction::Continue => {
@@ -506,7 +510,7 @@ pub fn handle_actions(
             UiAction::Back => next.set(settings_return.0),
             UiAction::Resume => next.set(GameState::Playing),
             UiAction::RestartRun => {
-                run_request.pending = Some(crate::run::RunMode::New(None));
+                run_request.pending = Some(crate::run::RunMode::Retry);
                 next.set(GameState::Playing);
             }
             UiAction::PauseGame => next.set(GameState::Paused),

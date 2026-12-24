@@ -35,11 +35,23 @@ pub fn spawn_shop(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
         TEXT_GOLD,
     );
     commands.entity(bank).insert(BankText);
-    let body = crate::ui::screen::panel(&mut commands, &assets, 1020.0, 390.0);
-    let mut children = vec![title, bank];
+    let body = crate::ui::screen::panel(&mut commands, &assets, 1120.0);
+    let cards_row = commands
+        .spawn(Node {
+            width: Val::Percent(100.0),
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Stretch,
+            column_gap: Val::Px(14.0),
+            row_gap: Val::Px(14.0),
+            flex_grow: 1.0,
+            ..default()
+        })
+        .id();
     for (i, def) in PERMS.iter().enumerate() {
-        let ic = icon(&mut commands, &assets, def.icon, 32.0);
-        let name = label(&mut commands, &assets, def.name, 17.0, TEXT_MAIN);
+        let ic = icon(&mut commands, &assets, def.icon, 64.0);
+        let name = label(&mut commands, &assets, def.name, 18.0, TEXT_GOLD);
+        crate::ui::screen::centered(&mut commands, name);
         let lvl = label(
             &mut commands,
             &assets,
@@ -70,22 +82,53 @@ pub fn spawn_shop(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
             UiAction::BuyPerm(i as u8),
             180.0,
         );
-        let r = commands
-            .spawn(Node {
+        let r = ui_panel(
+            &mut commands,
+            &assets,
+            Node {
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::SpaceBetween,
-                width: Val::Px(300.0),
+                flex_basis: Val::Px(0.0),
+                min_width: Val::Px(0.0),
+                flex_grow: 1.0,
+                flex_shrink: 0.0,
                 min_height: Val::Px(270.0),
-                padding: UiRect::all(Val::Px(14.0)),
-                margin: UiRect::all(Val::Px(6.0)),
+                padding: UiRect::all(Val::Px(20.0)),
                 ..default()
-            })
-            .add_children(&[ic, name, desc, lvl, cost, buy])
-            .id();
-        children.push(r);
+            },
+            true,
+        );
+        commands.entity(desc).insert((
+            Node {
+                width: Val::Percent(100.0),
+                ..default()
+            },
+            TextLayout::new_with_justify(JustifyText::Center),
+        ));
+        commands
+            .entity(r)
+            .add_children(&[ic, name, desc, lvl, cost, buy]);
+        commands.entity(cards_row).add_child(r);
     }
-    commands.entity(body).add_children(&children);
+    let coin = ui_icon(&mut commands, &assets, "coin.png", 32.0);
+    let wallet = commands
+        .spawn(Node {
+            align_items: AlignItems::Center,
+            column_gap: Val::Px(8.0),
+            ..default()
+        })
+        .add_children(&[coin, bank])
+        .id();
+    let header = commands
+        .spawn(Node {
+            justify_content: JustifyContent::SpaceBetween,
+            align_items: AlignItems::Center,
+            ..default()
+        })
+        .add_children(&[title, wallet])
+        .id();
+    commands.entity(body).add_children(&[header, cards_row]);
     let foot = crate::ui::screen::footer(&mut commands, &assets);
     commands.entity(root).add_children(&[body, foot]);
 }

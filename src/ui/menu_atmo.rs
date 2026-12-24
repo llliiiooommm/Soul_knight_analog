@@ -76,7 +76,7 @@ pub fn atmosphere(p: &mut ChildSpawnerCommands, m: Metrics) {
                 sway: rng.gen_range(0.4..2.0),
                 freq: rng.gen_range(0.4..1.8),
                 flick: rng.gen_range(3.0..9.0),
-                phase: rng.gen_range(0.0..6.28),
+                phase: rng.gen_range(0.0..std::f32::consts::TAU),
                 alpha: rng.gen_range(0.45..0.95),
                 rgb: palette[rng.gen_range(0..palette.len())],
             },

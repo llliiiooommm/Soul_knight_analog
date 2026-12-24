@@ -81,6 +81,12 @@ fn main() {
         .add_plugins(
             DefaultPlugins
                 .set(ImagePlugin::default_nearest())
+                // Release binaries live in `target/release`, while the shipped
+                // assets remain in the repository's `assets/` directory.
+                .set(AssetPlugin {
+                    file_path: format!("{}/assets", env!("CARGO_MANIFEST_DIR")),
+                    ..default()
+                })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
                         title: config::GAME_TITLE.to_string(),
@@ -256,6 +262,10 @@ fn main() {
         )
         .add_systems(
             Update,
+            ui::achievements::scroll_achievements.run_if(in_state(states::GameState::Achievements)),
+        )
+        .add_systems(
+            Update,
             ui::shop::update_shop.run_if(in_state(states::GameState::Shop)),
         )
         .add_systems(
@@ -317,7 +327,7 @@ fn esc_and_confirm(
             }
             Paused => next.set(Playing),
             Results => {
-                request.pending = Some(run::RunMode::New(None));
+                request.pending = Some(run::RunMode::Retry);
                 next.set(Playing);
             }
             _ => {}

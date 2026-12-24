@@ -22,6 +22,7 @@ fn row(commands: &mut Commands, children: &[Entity]) -> Entity {
             width: Val::Percent(100.0),
             min_height: Val::Px(54.0),
             column_gap: Val::Px(8.0),
+            flex_wrap: FlexWrap::Wrap,
             ..default()
         })
         .add_children(children)
@@ -36,7 +37,7 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         UiAction::Back,
         &assets,
     );
-    let body = crate::ui::screen::panel(&mut commands, &assets, 940.0, 430.0);
+    let body = crate::ui::screen::panel(&mut commands, &assets, 940.0);
     let intro = label(
         &mut commands,
         &assets,
@@ -44,6 +45,13 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         18.0,
         Color::srgb(0.65, 0.62, 0.7),
     );
+    commands.entity(intro).insert((
+        Node {
+            width: Val::Percent(100.0),
+            ..default()
+        },
+        TextLayout::new_with_justify(JustifyText::Center),
+    ));
     let graphics = crate::ui::screen::section_title(&mut commands, &assets, "ГРАФИКА");
     let sound = crate::ui::screen::section_title(&mut commands, &assets, "ЗВУК");
     let gameplay = crate::ui::screen::section_title(&mut commands, &assets, "ИГРОВОЙ ПРОЦЕСС");
@@ -100,8 +108,8 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
     let controls = label(
         &mut commands,
         &assets,
-        "WASD — движение   ·   ЛКМ — огонь   ·   Space — рывок   ·   E — действие",
-        14.0,
+        "WASD движение  ·  ЛКМ огонь  ·  Space рывок  ·  E действие",
+        12.0,
         Color::srgb(0.72, 0.69, 0.62),
     );
     commands.entity(body).add_children(&[

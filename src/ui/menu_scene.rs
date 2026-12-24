@@ -25,6 +25,22 @@ pub fn build_scene(commands: &mut Commands, root: Entity, a: &GameAssets, m: Met
     });
 }
 
+pub fn secondary_hall(commands: &mut Commands, root: Entity, a: &GameAssets) {
+    // Overscan the supported presets; the screen root clips the decorative layer.
+    let m = Metrics {
+        h: 1080.0,
+        ..Metrics::new(1920.0, 720.0)
+    };
+    commands.entity(root).with_children(|p| {
+        hall(p, a, m);
+        torches(p, a, m);
+        p.spawn((
+            abs(0.0, 0.0, m.w, m.h),
+            BackgroundColor(Color::srgba(0.035, 0.02, 0.055, 0.64)),
+        ));
+    });
+}
+
 /// 0 = window, 1 = arch, 2..=3 = alternate brick, otherwise plain wall
 pub fn wall_kind(c: usize) -> u32 {
     hash(c, 0) % 11
@@ -39,7 +55,7 @@ fn hall(p: &mut ChildSpawnerCommands, a: &GameAssets, m: Metrics) {
     let floor = Color::srgb(0.5, 0.46, 0.62);
 
     for c in 0..cols {
-        let st = if hash(c, 7) % 5 == 0 {
+        let st = if hash(c, 7).is_multiple_of(5) {
             "wall_mossy"
         } else {
             "wall_dungeon"
@@ -65,7 +81,7 @@ fn hall(p: &mut ChildSpawnerCommands, a: &GameAssets, m: Metrics) {
             };
             let pos = Vec2::new(c as f32 * t, r as f32 * t);
             spawn_tile(p, d, name, pos, t, floor, false, 0.0);
-            if hash(c, r + 99) % 9 == 0 {
+            if hash(c, r + 99).is_multiple_of(9) {
                 let decal = [
                     "floor_cracks",
                     "moss_patch",

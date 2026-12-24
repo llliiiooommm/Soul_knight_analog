@@ -20,6 +20,8 @@ pub fn spawn_pause(mut commands: Commands, assets: Res<GameAssets>) {
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             padding: UiRect::all(Val::Px(24.0)),
+            max_width: Val::Percent(92.0),
+            max_height: Val::Percent(92.0),
             ..default()
         },
         false,
@@ -67,6 +69,14 @@ pub fn spawn_pause(mut commands: Commands, assets: Res<GameAssets>) {
         13.0,
         Color::srgb(0.7, 0.68, 0.62),
     );
+    commands.entity(controls).insert((
+        Node {
+            max_width: Val::Px(470.0),
+            margin: UiRect::top(Val::Px(8.0)),
+            ..default()
+        },
+        TextLayout::new_with_justify(JustifyText::Center),
+    ));
     commands.entity(col).insert(PauseMainPanel);
     commands
         .entity(col)

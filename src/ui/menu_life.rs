@@ -33,7 +33,9 @@ pub fn creatures(
         None,
     );
     // WEAPONS[0] uses gun crop 7 (13x9 px), drawn at 2k screen px per source px
-    let px = 2.0 * m.k as f32;
+    // The menu gun is a separate decorative sprite; keep gameplay weapon scale
+    // untouched and make this prop sit naturally in the knight's hands.
+    let px = 1.1 * m.k as f32;
     let (gw, gh) = (13.0 * px, 9.0 * px);
     let gun_pos = Vec2::new(hero_pos.x + hero * 0.55, hero_pos.y + hero * 0.5);
     p.spawn((abs(gun_pos.x, gun_pos.y, gw, gh), ImageNode::new(a.gun(7))));

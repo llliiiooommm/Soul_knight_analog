@@ -18,6 +18,8 @@ use std::collections::HashSet;
 #[derive(Clone)]
 pub enum RunMode {
     New(Option<u64>),
+    /// Restart the current attempt with its original layout seed.
+    Retry,
     Continue,
 }
 
@@ -26,6 +28,8 @@ pub struct RunRequest {
     pub pending: Option<RunMode>,
     pub cli_seed: Option<u64>,
     pub cli_floor: u8,
+    /// Kept in memory so retry never depends on the mutable run snapshot.
+    pub retry_seed: Option<u64>,
 }
 
 /// OnEnter(Playing): rebuild the world only when a run was actually requested
@@ -36,6 +40,7 @@ pub fn start_run(
     mut request: ResMut<RunRequest>,
     mut save: ResMut<SaveData>,
     existing: Query<Entity, With<RunEntity>>,
+    hud: Query<Entity, With<HudRoot>>,
 ) {
     let Some(mode) = request.pending.take() else {
         return;
@@ -43,9 +48,21 @@ pub fn start_run(
     for e in &existing {
         commands.entity(e).despawn();
     }
+    // HUD is not a RunEntity, so explicitly remove it before rebuilding a run.
+    for e in &hud {
+        commands.entity(e).despawn();
+    }
     let (stats, cleared) = match mode {
         RunMode::New(seed) => {
             let seed = seed
+                .or(request.cli_seed)
+                .unwrap_or_else(|| rand::thread_rng().gen());
+            let floor = request.cli_floor.min(2);
+            (RunStats::new(seed, &save.meta, floor), HashSet::new())
+        }
+        RunMode::Retry => {
+            let seed = request
+                .retry_seed
                 .or(request.cli_seed)
                 .unwrap_or_else(|| rand::thread_rng().gen());
             let floor = request.cli_floor.min(2);
@@ -62,6 +79,7 @@ pub fn start_run(
             ),
         },
     };
+    request.retry_seed = Some(stats.seed);
     let mut rng = StdRng::seed_from_u64(stats.seed ^ 0x9e37_79b9 ^ stats.floor as u64);
     let (state, grid) = floor::build_floor(&mut commands, &assets, &stats, &cleared, &mut rng);
     let start_room = &state.layout.rooms[state.layout.start];

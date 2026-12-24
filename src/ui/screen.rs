@@ -1,6 +1,5 @@
 //! Shared dark-fantasy screen framing for secondary menus.
 use crate::assets::GameAssets;
-use crate::states::GameState;
 use crate::ui::*;
 use bevy::prelude::*;
 
@@ -19,22 +18,29 @@ pub fn root(
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 padding: UiRect::all(Val::Px(24.0)),
+                overflow: Overflow::clip(),
+                row_gap: Val::Px(10.0),
                 ..default()
             },
             BackgroundColor(Color::srgb(0.035, 0.025, 0.065)),
             marker,
         ))
         .id();
-    let head = commands
-        .spawn(Node {
+    super::menu_scene::secondary_hall(commands, r, a);
+    let head = ui_panel(
+        commands,
+        a,
+        Node {
             width: Val::Percent(100.0),
-            max_width: Val::Percent(100.0),
+            max_width: Val::Px(1500.0),
             justify_content: JustifyContent::SpaceBetween,
             align_items: AlignItems::Center,
-            margin: UiRect::bottom(Val::Px(18.0)),
+            padding: UiRect::axes(Val::Px(22.0), Val::Px(12.0)),
+            flex_shrink: 0.0,
             ..default()
-        })
-        .id();
+        },
+        true,
+    );
     let t = commands
         .spawn((
             Text::new(title),
@@ -57,21 +63,21 @@ pub fn root(
             BackgroundColor(Color::srgba(1.0, 0.7, 0.25, 0.65)),
         ))
         .id();
-    let back = button(commands, a, "Назад", action, 180.0);
+    let back = button(commands, a, "Назад", action, 160.0);
     commands.entity(head).add_children(&[t, line, back]);
     commands.entity(r).add_child(head);
     r
 }
 
-pub fn panel(commands: &mut Commands, a: &GameAssets, width: f32, height: f32) -> Entity {
+pub fn panel(commands: &mut Commands, a: &GameAssets, width: f32) -> Entity {
     ui_panel(
         commands,
         a,
         Node {
             width: Val::Px(width),
-            height: Val::Px(height),
+            max_width: Val::Percent(100.0),
             flex_direction: FlexDirection::Column,
-            padding: UiRect::all(Val::Px(22.0)),
+            padding: UiRect::all(Val::Px(20.0)),
             row_gap: Val::Px(10.0),
             ..default()
         },
@@ -108,11 +114,19 @@ pub fn footer(commands: &mut Commands, a: &GameAssets) -> Entity {
             },
             TextColor(Color::srgb(0.5, 0.48, 0.55)),
             Node {
-                margin: UiRect::top(Val::Px(16.0)),
+                flex_shrink: 0.0,
                 ..default()
             },
         ))
         .id()
 }
 
-pub fn _state_marker(_: GameState) {}
+pub fn centered(commands: &mut Commands, entity: Entity) {
+    commands.entity(entity).insert((
+        Node {
+            max_width: Val::Percent(100.0),
+            ..default()
+        },
+        TextLayout::new_with_justify(JustifyText::Center),
+    ));
+}
