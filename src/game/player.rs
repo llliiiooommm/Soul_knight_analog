@@ -8,7 +8,7 @@ use crate::game::floor::{slide_move, FloorGrid};
 use crate::game::progression::RunStats;
 use crate::game::heroes::HEROES;
 use crate::game::projectiles::{spawn_shot, Bounce, ShotDesc};
-use crate::game::weapons::{fire_cooldown, pellet_dirs, weapon_damage, WEAPONS};
+use crate::game::weapons::{fire_cooldown, pellet_dirs, weapon_damage, weapon_mirrored, WEAPONS};
 use crate::game::{DamagePlayerEvent, RunEndedEvent, RunRng};
 use crate::save::SaveData;
 use crate::states::{FloorEntity, RunEntity};
@@ -67,7 +67,7 @@ pub fn spawn_player(
 
 pub fn gun_sprite(assets: &GameAssets, weapon: usize) -> Sprite {
     let def = &WEAPONS[weapon];
-    if let Some(g) = def.gun {
+    let mut sprite = if let Some(g) = def.gun {
         Sprite::from_image(assets.gun(g))
     } else {
         let (image, atlas) = assets.icon_atlas(def.icon.unwrap_or("wand_star"));
@@ -76,7 +76,10 @@ pub fn gun_sprite(assets: &GameAssets, weapon: usize) -> Sprite {
             texture_atlas: Some(atlas),
             ..default()
         }
-    }
+    };
+    // bow artwork faces -X; mirror it so the held weapon points along the aim
+    sprite.flip_x = weapon_mirrored(def);
+    sprite
 }
 
 pub fn player_control(
@@ -175,7 +178,10 @@ pub fn player_control(
     let want = gun_sprite(&assets, stats.weapon());
     for child in children.iter() {
         if let Ok(mut gs) = gun_q.get_mut(child) {
+            // flip_y keeps the weapon upright when aiming left, flip_x mirrors
+            // artwork that faces -X (the bow) so it still points outward
             gs.flip_y = pl.aim.x < 0.0;
+            gs.flip_x = want.flip_x;
             let index = |s: &Sprite| s.texture_atlas.as_ref().map(|a| a.index);
             if gs.image != want.image || index(&gs) != index(&want) {
                 gs.image = want.image.clone();

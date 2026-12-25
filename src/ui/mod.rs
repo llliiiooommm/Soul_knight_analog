@@ -28,7 +28,7 @@ use crate::states::GameState;
 use bevy::prelude::*;
 use bevy::sprite::{BorderRect, SliceScaleMode, TextureSlicer};
 use bevy::ui::widget::NodeImageMode;
-use bevy::window::PrimaryWindow;
+use bevy::window::{MonitorSelection, PrimaryWindow, WindowMode};
 
 pub const BTN_BASE: Color = Color::srgb(0.16, 0.13, 0.22);
 pub const TEXT_MAIN: Color = Color::srgb(0.92, 0.9, 0.85);
@@ -50,6 +50,7 @@ pub enum UiAction {
     VolDown,
     VolUp,
     WindowCycle,
+    FullscreenToggle,
     ShakeToggle,
     ShopTab(u8),
     ShopBuy(u8),
@@ -464,7 +465,20 @@ pub fn button_visuals(
     }
 }
 
-pub const WINDOW_PRESETS: [[u32; 2]; 4] = [[960, 540], [1280, 720], [1600, 900], [1920, 1080]];
+pub const WINDOW_PRESETS: [[u32; 2]; 2] = [[1280, 720], [1920, 1200]];
+
+/// Nearest allowed preset for an arbitrary (possibly legacy) resolution.
+pub fn clamp_window_preset(w: [u32; 2]) -> [u32; 2] {
+    if WINDOW_PRESETS.contains(&w) {
+        return w;
+    }
+    let area = w[0] as i64 * w[1] as i64;
+    WINDOW_PRESETS
+        .iter()
+        .copied()
+        .min_by_key(|p| (p[0] as i64 * p[1] as i64 - area).abs())
+        .unwrap_or(WINDOW_PRESETS[0])
+}
 
 pub fn handle_actions(
     mut clicks: EventReader<UiClickEvent>,
@@ -551,11 +565,29 @@ pub fn handle_actions(
             }
             UiAction::WindowCycle => {
                 let cur = save.settings.window;
-                let idx = WINDOW_PRESETS.iter().position(|&p| p == cur).unwrap_or(1);
+                let idx = WINDOW_PRESETS.iter().position(|&p| p == cur).unwrap_or(0);
                 let next_p = WINDOW_PRESETS[(idx + 1) % WINDOW_PRESETS.len()];
                 save.settings.window = next_p;
                 if let Ok(mut w) = windows.single_mut() {
                     w.resolution.set(next_p[0] as f32, next_p[1] as f32);
+                    // the preset applies to the window; fullscreen follows the monitor
+                    if save.settings.fullscreen {
+                        save.settings.fullscreen = false;
+                        w.mode = WindowMode::Windowed;
+                    }
+                }
+                save::persist(&save);
+            }
+            UiAction::FullscreenToggle => {
+                save.settings.fullscreen = !save.settings.fullscreen;
+                if let Ok(mut w) = windows.single_mut() {
+                    if save.settings.fullscreen {
+                        w.mode = WindowMode::BorderlessFullscreen(MonitorSelection::Current);
+                    } else {
+                        w.mode = WindowMode::Windowed;
+                        let p = save.settings.window;
+                        w.resolution.set(p[0] as f32, p[1] as f32);
+                    }
                 }
                 save::persist(&save);
             }

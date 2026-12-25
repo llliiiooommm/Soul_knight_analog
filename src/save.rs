@@ -14,6 +14,8 @@ pub struct Settings {
     pub volume: f32,
     pub window: [u32; 2],
     pub shake: bool,
+    #[serde(default)]
+    pub fullscreen: bool,
 }
 
 impl Default for Settings {
@@ -22,6 +24,7 @@ impl Default for Settings {
             volume: 0.8,
             window: [1280, 720],
             shake: true,
+            fullscreen: false,
         }
     }
 }
@@ -158,9 +161,9 @@ pub fn load_from(path: &Path) -> SaveData {
             // migrate v1 -> v2: new fields already defaulted by serde
             d.version = SAVE_VERSION;
             d.settings.volume = d.settings.volume.clamp(0.0, 1.0);
-            if d.settings.window[0] < 320 || d.settings.window[1] < 200 {
-                d.settings.window = Settings::default().window;
-            }
+            // only the two menu presets are offered; map anything else to the
+            // closest one so old saves keep working
+            d.settings.window = crate::ui::clamp_window_preset(d.settings.window);
             if let Some(r) = &mut d.run {
                 r.upgrades.resize(UPGRADE_COUNT, 0);
                 r.slot = r.slot.min(1);
@@ -271,6 +274,36 @@ mod tests {
         std::fs::write(&p, r#"{"version":99,"meta":{},"settings":{},"run":null}"#).unwrap();
         let d = load_from(&p);
         assert_eq!(d, SaveData::default());
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn legacy_window_preset_maps_to_supported_one() {
+        let p = tmp_path("window_preset");
+        // 1920x1080 is no longer offered in the settings menu
+        std::fs::write(
+            &p,
+            r#"{"version":2,"meta":{"bank":5,"runs":1,"wins":0,"best_floor":1,"total_kills":3,"perm":[0,0,0]},"settings":{"volume":0.5,"window":[1920,1080],"shake":true,"fullscreen":true},"run":null}"#,
+        )
+        .unwrap();
+        let d = load_from(&p);
+        assert_eq!(d.settings.window, [1920, 1200]);
+        assert!(d.settings.fullscreen);
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn settings_without_fullscreen_default_to_windowed() {
+        let p = tmp_path("fullscreen_default");
+        std::fs::write(
+            &p,
+            r#"{"version":2,"meta":{"bank":5,"runs":1,"wins":0,"best_floor":1,"total_kills":3,"perm":[0,0,0]},"settings":{"volume":0.8,"window":[1280,720],"shake":true},"run":null}"#,
+        )
+        .unwrap();
+        let d = load_from(&p);
+        assert_eq!(d.meta.bank, 5);
+        assert_eq!(d.settings.window, [1280, 720]);
+        assert!(!d.settings.fullscreen);
         let _ = std::fs::remove_file(&p);
     }
 

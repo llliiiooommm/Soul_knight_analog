@@ -13,6 +13,7 @@ mod ui;
 
 use bevy::prelude::*;
 use bevy::render::view::window::screenshot::{save_to_disk, Screenshot};
+use bevy::window::{MonitorSelection, WindowMode};
 use bevy::winit::WinitSettings;
 
 #[derive(Resource, Default)]
@@ -62,6 +63,11 @@ fn main() {
         save_data.settings.window[0] as f32,
         save_data.settings.window[1] as f32,
     );
+    let mode = if save_data.settings.fullscreen {
+        WindowMode::BorderlessFullscreen(MonitorSelection::Current)
+    } else {
+        WindowMode::Windowed
+    };
 
     App::new()
         .insert_resource(ClearColor(Color::srgb(0.03, 0.02, 0.05)))
@@ -91,6 +97,7 @@ fn main() {
                     primary_window: Some(Window {
                         title: config::GAME_TITLE.to_string(),
                         resolution: (w, h).into(),
+                        mode,
                         ..default()
                     }),
                     ..default()

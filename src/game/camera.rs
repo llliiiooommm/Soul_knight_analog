@@ -127,13 +127,7 @@ mod tests {
 
     #[test]
     fn room_fits_between_hud_panels() {
-        for (w, h) in [
-            (960.0, 540.0),
-            (1280.0, 720.0),
-            (1366.0, 768.0),
-            (1600.0, 900.0),
-            (1920.0, 1080.0),
-        ] {
+        for (w, h) in [(1280.0, 720.0), (1366.0, 768.0), (1920.0, 1200.0)] {
             let z = pick_zoom(w, h);
             assert!((1..=6).contains(&z));
             if z > 1 {

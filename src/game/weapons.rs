@@ -275,6 +275,15 @@ pub const WEAPONS: [WeaponDef; 13] = [
     },
 ];
 
+/// Held weapon sprites are rotated so their local +X follows the aim vector,
+/// which assumes the artwork points right. The `bow_gold` icon is drawn facing
+/// left (its string sits on the right, so the shot direction is -X), so it gets
+/// mirrored horizontally to shoot outward. Gun crops and the other icons
+/// already face right and must stay untouched.
+pub fn weapon_mirrored(def: &WeaponDef) -> bool {
+    matches!(def.icon, Some("bow_gold"))
+}
+
 pub fn fire_cooldown(def: &WeaponDef, fire_rate_mult: f32) -> f32 {
     1.0 / (def.fire_rate * fire_rate_mult.max(0.1))
 }
@@ -332,6 +341,18 @@ mod tests {
         assert_eq!(weapon_damage(def, 1.0, false), 6.0);
         assert_eq!(weapon_damage(def, 1.0, true), 12.0);
         assert_eq!(weapon_damage(def, 1.5, false), 9.0);
+    }
+
+    #[test]
+    fn only_bow_gold_is_mirrored() {
+        let mirrored: Vec<usize> = WEAPONS
+            .iter()
+            .enumerate()
+            .filter(|(_, w)| weapon_mirrored(w))
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(mirrored, vec![8]);
+        assert_eq!(WEAPONS[8].icon, Some("bow_gold"));
     }
 
     #[test]

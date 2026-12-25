@@ -11,6 +11,8 @@ pub struct VolumeText;
 #[derive(Component)]
 pub struct WindowText;
 #[derive(Component)]
+pub struct FullscreenText;
+#[derive(Component)]
 pub struct ShakeText;
 
 fn row(commands: &mut Commands, children: &[Entity]) -> Entity {
@@ -84,6 +86,33 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         250.0,
     );
     let win_row = row(&mut commands, &[win_label, win_val, win_btn]);
+    let fs_label = label(
+        &mut commands,
+        &assets,
+        "Полноэкранный режим",
+        18.0,
+        TEXT_MAIN,
+    );
+    let fs_val = label(
+        &mut commands,
+        &assets,
+        if save.settings.fullscreen {
+            "ВКЛ"
+        } else {
+            "ВЫКЛ"
+        },
+        20.0,
+        TEXT_GOLD,
+    );
+    commands.entity(fs_val).insert(FullscreenText);
+    let fs_btn = button(
+        &mut commands,
+        &assets,
+        "Переключить",
+        UiAction::FullscreenToggle,
+        250.0,
+    );
+    let fs_row = row(&mut commands, &[fs_label, fs_val, fs_btn]);
     let shake_label = label(&mut commands, &assets, "Тряска экрана", 18.0, TEXT_MAIN);
     let shake_val = label(
         &mut commands,
@@ -113,7 +142,7 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
         Color::srgb(0.72, 0.69, 0.62),
     );
     commands.entity(body).add_children(&[
-        intro, graphics, win_row, sound, vol_row, gameplay, shake_row, controls,
+        intro, graphics, win_row, fs_row, sound, vol_row, gameplay, shake_row, controls,
     ]);
     let foot = crate::ui::screen::footer(&mut commands, &assets);
     commands.entity(root).add_children(&[body, foot]);
@@ -121,15 +150,55 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
 
 pub fn update_settings(
     save: Res<SaveData>,
-    mut vol_q: Query<&mut Text, (With<VolumeText>, Without<WindowText>, Without<ShakeText>)>,
-    mut win_q: Query<&mut Text, (With<WindowText>, Without<VolumeText>, Without<ShakeText>)>,
-    mut shake_q: Query<&mut Text, (With<ShakeText>, Without<VolumeText>, Without<WindowText>)>,
+    mut vol_q: Query<
+        &mut Text,
+        (
+            With<VolumeText>,
+            Without<WindowText>,
+            Without<FullscreenText>,
+            Without<ShakeText>,
+        ),
+    >,
+    mut win_q: Query<
+        &mut Text,
+        (
+            With<WindowText>,
+            Without<VolumeText>,
+            Without<FullscreenText>,
+            Without<ShakeText>,
+        ),
+    >,
+    mut fs_q: Query<
+        &mut Text,
+        (
+            With<FullscreenText>,
+            Without<VolumeText>,
+            Without<WindowText>,
+            Without<ShakeText>,
+        ),
+    >,
+    mut shake_q: Query<
+        &mut Text,
+        (
+            With<ShakeText>,
+            Without<VolumeText>,
+            Without<WindowText>,
+            Without<FullscreenText>,
+        ),
+    >,
 ) {
     for mut t in &mut vol_q {
         **t = format!("{:.0}%", save.settings.volume * 100.0);
     }
     for mut t in &mut win_q {
         **t = format!("{}×{}", save.settings.window[0], save.settings.window[1]);
+    }
+    for mut t in &mut fs_q {
+        **t = if save.settings.fullscreen {
+            "ВКЛ".into()
+        } else {
+            "ВЫКЛ".into()
+        };
     }
     for mut t in &mut shake_q {
         **t = if save.settings.shake {
