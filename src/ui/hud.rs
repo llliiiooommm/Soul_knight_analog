@@ -233,7 +233,13 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
     let dash_text = label(commands, assets, "Рывок (Space)", 14.0, TEXT_MAIN);
     let (dash_bg, dash_fill) = bar(commands, assets, 200.0, Color::srgb(0.4, 0.75, 0.9));
     commands.entity(dash_fill).insert(DashBarFill);
-    commands.entity(br).add_children(&[dash_text, dash_bg]);
+    let ability = label(commands, assets, "", 13.0, TEXT_GOLD);
+    commands
+        .entity(ability)
+        .insert(crate::game::heroes::AbilityText);
+    commands
+        .entity(br)
+        .add_children(&[dash_text, dash_bg, ability]);
 
     // bottom-center: interaction hint
     let hint = label(commands, assets, "", 18.0, TEXT_GOLD);
@@ -366,7 +372,9 @@ pub fn update_hud(
     }
     for mut img in &mut icon_q {
         let want = crate::game::player::gun_sprite(&assets, stats.weapon());
-        if img.image != want.image {
+        let now = img.texture_atlas.as_ref().map(|a| a.index);
+        let next = want.texture_atlas.as_ref().map(|a| a.index);
+        if img.image != want.image || now != next {
             img.image = want.image.clone();
             img.texture_atlas = want.texture_atlas.clone();
         }

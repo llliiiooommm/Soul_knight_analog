@@ -25,6 +25,10 @@ pub struct Projectile {
     pub hit: Vec<Entity>,
 }
 
+/// remaining wall bounces (ricochet upgrade)
+#[derive(Component)]
+pub struct Bounce(pub u8);
+
 #[derive(Event)]
 pub struct HitEnemyEvent {
     pub target: Entity,
@@ -65,15 +69,15 @@ pub struct ShotDesc {
     pub from_player: bool,
 }
 
-pub fn spawn_shot(commands: &mut Commands, assets: &GameAssets, d: &ShotDesc) {
-    let Some(fx) = assets.effects.get(d.visual) else {
-        return;
-    };
-    let Some(a) = fx.anims.get(d.anim) else {
-        return;
-    };
+pub fn spawn_shot(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    d: &ShotDesc,
+) -> Option<Entity> {
+    let fx = assets.effects.get(d.visual)?;
+    let a = fx.anims.get(d.anim)?;
     let angle = d.dir.y.atan2(d.dir.x);
-    commands.spawn((
+    let shot = commands.spawn((
         Sprite {
             image: fx.image.clone(),
             texture_atlas: Some(TextureAtlas {
@@ -101,6 +105,7 @@ pub fn spawn_shot(commands: &mut Commands, assets: &GameAssets, d: &ShotDesc) {
         RunEntity,
         FloorEntity,
     ));
+    Some(shot.id())
 }
 
 pub fn spawn_enemy_shot(
@@ -142,7 +147,10 @@ pub fn projectile_step(
     grid: Res<FloorGrid>,
     mut commands: Commands,
     assets: Res<GameAssets>,
-    mut q: Query<(Entity, &mut Projectile, &mut Transform), (Without<Enemy>, Without<Player>)>,
+    mut q: Query<
+        (Entity, &mut Projectile, &mut Transform, Option<&mut Bounce>),
+        (Without<Enemy>, Without<Player>),
+    >,
     enemy_q: Query<
         (Entity, &Transform, &Enemy),
         (Without<Dying>, Without<Projectile>, Without<Player>),
@@ -155,7 +163,7 @@ pub fn projectile_step(
 ) {
     let dt = time.delta_secs().min(0.05);
     let player_pos = player_q.single().ok().map(|t| t.translation.truncate());
-    for (e, mut proj, mut tf) in &mut q {
+    for (e, mut proj, mut tf, mut bounce) in &mut q {
         let mut pos = tf.translation.truncate();
         let mut dead = false;
         let steps = ((proj.vel.length() * dt / 5.0).ceil() as i32).max(1);
@@ -163,6 +171,21 @@ pub fn projectile_step(
         for _ in 0..steps {
             pos += step;
             if grid.solid_at_world(pos) {
+                if let Some(b) = bounce.as_mut() {
+                    if b.0 > 0 && proj.aoe <= 0.0 {
+                        b.0 -= 1;
+                        let prev = pos - step;
+                        if grid.solid_at_world(Vec2::new(pos.x, prev.y)) {
+                            proj.vel.x = -proj.vel.x;
+                        } else {
+                            proj.vel.y = -proj.vel.y;
+                        }
+                        pos = prev;
+                        proj.hit.clear();
+                        tf.rotation = Quat::from_rotation_z(proj.vel.y.atan2(proj.vel.x));
+                        break;
+                    }
+                }
                 if proj.aoe > 0.0 {
                     explosions.write(ExplosionEvent {
                         pos,

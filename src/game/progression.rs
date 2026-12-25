@@ -1,5 +1,6 @@
 //! Run stats, run-scoped upgrades and permanent (meta) upgrades.
 
+use crate::game::heroes::HEROES;
 use crate::save::{Meta, RunSnapshot, UPGRADE_COUNT};
 use bevy::prelude::*;
 use rand::Rng;
@@ -20,11 +21,14 @@ pub struct RunStats {
     pub upgrades: [u8; UPGRADE_COUNT],
     pub boss_dead: bool,
     pub opened_chests: Vec<usize>,
+    pub hero: usize,
 }
 
 impl RunStats {
     pub fn new(seed: u64, meta: &Meta, floor: u8) -> Self {
-        let max_hp = crate::config::PLAYER_BASE_HP + meta.perm[0] as i32;
+        let hero = meta.hero.min(HEROES.len() - 1);
+        let max_hp =
+            crate::config::PLAYER_BASE_HP + HEROES[hero].hp_bonus + meta.perm[0] as i32;
         Self {
             seed,
             floor,
@@ -33,7 +37,8 @@ impl RunStats {
             coins: 10 * meta.perm[2] as u32,
             kills: 0,
             elapsed: 0.0,
-            weapons: [0, 0],
+            weapons: [HEROES[hero].weapon, 0],
+            hero,
             slot: 0,
             upgrades: [0; UPGRADE_COUNT],
             boss_dead: false,
@@ -58,6 +63,7 @@ impl RunStats {
             upgrades,
             boss_dead: s.boss_dead,
             opened_chests: s.opened_chests.clone(),
+            hero: s.hero.min(HEROES.len() - 1),
         }
     }
     pub fn snapshot(&self, cleared: &std::collections::HashSet<usize>) -> RunSnapshot {
@@ -75,6 +81,7 @@ impl RunStats {
             cleared: cleared.iter().copied().collect(),
             opened_chests: self.opened_chests.clone(),
             boss_dead: self.boss_dead,
+            hero: self.hero,
         }
     }
     pub fn weapon(&self) -> usize {
@@ -87,7 +94,7 @@ impl RunStats {
         1.0 + 0.12 * self.upgrades[1] as f32
     }
     pub fn speed_mult(&self) -> f32 {
-        1.0 + 0.08 * self.upgrades[2] as f32
+        (1.0 + 0.08 * self.upgrades[2] as f32) * HEROES[self.hero].speed
     }
     pub fn dash_cd_mult(&self) -> f32 {
         (0.85f32).powi(self.upgrades[4] as i32)
@@ -106,6 +113,15 @@ impl RunStats {
     }
     pub fn armor_mult(&self) -> f32 {
         (0.9f32).powi(self.upgrades[9] as i32)
+    }
+    pub fn burn_chance(&self) -> f32 {
+        0.2 * self.upgrades[11] as f32
+    }
+    pub fn freeze_chance(&self) -> f32 {
+        0.08 * self.upgrades[12] as f32
+    }
+    pub fn chain_chance(&self) -> f32 {
+        0.15 * self.upgrades[13] as f32
     }
 }
 
@@ -166,6 +182,26 @@ pub const UPGRADES: [UpgradeDef; UPGRADE_COUNT] = [
         name: "Звёздный щит",
         desc: "−10% получаемого урона",
         icon: "shield_kite_star",
+    },
+    UpgradeDef {
+        name: "Рикошет",
+        desc: "Пули отскакивают от стен",
+        icon: "shield_round_iron",
+    },
+    UpgradeDef {
+        name: "Горящий порох",
+        desc: "+20% шанс поджечь",
+        icon: "fire_essence",
+    },
+    UpgradeDef {
+        name: "Иней на дуле",
+        desc: "+8% шанс заморозить",
+        icon: "frost_shard",
+    },
+    UpgradeDef {
+        name: "Искры бури",
+        desc: "+15% шанс цепной молнии",
+        icon: "rune_storm",
     },
 ];
 

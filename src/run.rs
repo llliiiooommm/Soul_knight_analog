@@ -3,7 +3,9 @@
 use crate::assets::GameAssets;
 use crate::audio::SfxEvent;
 use crate::game::dungeon;
+use crate::game::extras::populate_floor;
 use crate::game::floor;
+use crate::game::heroes::spawn_pet;
 use crate::game::player::spawn_player;
 use crate::game::progression::{offer_upgrades, RunStats};
 use crate::game::{EnemyDiedEvent, NextFloorEvent, OfferUpgradeEvent, RunEndedEvent, RunRng};
@@ -52,7 +54,8 @@ pub fn start_run(
     for e in &hud {
         commands.entity(e).despawn();
     }
-    let (stats, cleared) = match mode {
+    let fresh = matches!(mode, RunMode::New(_));
+    let (mut stats, cleared) = match mode {
         RunMode::New(seed) => {
             let seed = seed
                 .or(request.cli_seed)
@@ -80,12 +83,36 @@ pub fn start_run(
         },
     };
     request.retry_seed = Some(stats.seed);
+    // a weapon bought in the Lavka is used up by the next new run
+    if fresh {
+        if let Some(w) = save.meta.next_weapon.take() {
+            stats.weapons = [w, stats.weapons[0]];
+        }
+    }
     let mut rng = StdRng::seed_from_u64(stats.seed ^ 0x9e37_79b9 ^ stats.floor as u64);
     let (state, grid) = floor::build_floor(&mut commands, &assets, &stats, &cleared, &mut rng);
     let start_room = &state.layout.rooms[state.layout.start];
     let (x0, y0, x1, y1) = dungeon::room_rect(start_room);
     let start_pos = dungeon::tile_center((x0 + x1) / 2, (y0 + y1) / 2);
-    spawn_player(&mut commands, &assets, start_pos, stats.weapon());
+    spawn_player(
+        &mut commands,
+        &assets,
+        start_pos,
+        stats.weapon(),
+        stats.hero,
+    );
+    if let Some(pet) = save.meta.pet {
+        spawn_pet(&mut commands, &assets, pet, start_pos);
+    }
+    populate_floor(
+        &mut commands,
+        &assets,
+        &stats,
+        &state,
+        &grid,
+        start_pos,
+        &mut rng,
+    );
     commands.insert_resource(state);
     commands.insert_resource(grid);
     commands.insert_resource(RunRng(rng));
@@ -133,7 +160,25 @@ pub fn next_floor(
         let start_room = &state.layout.rooms[state.layout.start];
         let (x0, y0, x1, y1) = dungeon::room_rect(start_room);
         let start_pos = dungeon::tile_center((x0 + x1) / 2, (y0 + y1) / 2);
-        spawn_player(&mut commands, &assets, start_pos, stats.weapon());
+        spawn_player(
+            &mut commands,
+            &assets,
+            start_pos,
+            stats.weapon(),
+            stats.hero,
+        );
+        if let Some(pet) = save.meta.pet {
+            spawn_pet(&mut commands, &assets, pet, start_pos);
+        }
+        populate_floor(
+            &mut commands,
+            &assets,
+            &stats,
+            &state,
+            &grid,
+            start_pos,
+            &mut rng,
+        );
         commands.insert_resource(state);
         commands.insert_resource(grid);
         commands.insert_resource(RunRng(rng));

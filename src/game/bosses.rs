@@ -98,6 +98,7 @@ pub fn spawn_boss(
             radius: 8.0 * def.scale,
             speed: def.speed,
             contact: def.contact,
+            frozen_t: 0.0,
         },
         Health { cur: hp, max: hp },
         Knockback::default(),
@@ -188,6 +189,11 @@ pub fn boss_ai(
         en.hurt_t = (en.hurt_t - dt).max(0.0);
         if !en.active {
             enemies::set_dir_anim(&mut st, def.char, false, Vec2::X);
+            continue;
+        }
+        if en.frozen_t > 0.0 {
+            en.frozen_t -= dt;
+            kb.0 = Vec2::ZERO;
             continue;
         }
         // phase change at 50%: roar + summon minions once

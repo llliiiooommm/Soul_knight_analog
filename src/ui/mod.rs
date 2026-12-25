@@ -51,7 +51,8 @@ pub enum UiAction {
     VolUp,
     WindowCycle,
     ShakeToggle,
-    BuyPerm(u8),
+    ShopTab(u8),
+    ShopBuy(u8),
     ChooseUpgrade(u8),
     PauseGame,
     OpenAchievements,
@@ -476,6 +477,7 @@ pub fn handle_actions(
     mut settings_return: ResMut<SettingsReturn>,
     mut pause_confirm: ResMut<PauseConfirm>,
     mut minimap: ResMut<crate::ui::hud::MinimapState>,
+    mut shop_ui: ResMut<shop::ShopUi>,
     offer: Res<upgrade::UpgradeOffer>,
     mut stats: Option<ResMut<crate::game::progression::RunStats>>,
     floor: Option<Res<crate::game::floor::FloorState>>,
@@ -561,16 +563,13 @@ pub fn handle_actions(
                 save.settings.shake = !save.settings.shake;
                 save::persist(&save);
             }
-            UiAction::BuyPerm(i) => {
-                let i = i as usize;
-                let def = &crate::game::progression::PERMS[i];
-                let level = save.meta.perm[i];
-                let cost = crate::game::progression::perm_cost(i, level);
-                if level < def.max && save.meta.bank >= cost {
-                    save.meta.bank -= cost;
-                    save.meta.perm[i] += 1;
-                    save::persist(&save);
-                }
+            UiAction::ShopTab(i) => {
+                shop_ui.tab = i;
+                shop_ui.dirty = true;
+            }
+            UiAction::ShopBuy(i) => {
+                shop::buy(&mut save, shop_ui.tab, i as usize);
+                shop_ui.dirty = true;
             }
             UiAction::ChooseUpgrade(i) => {
                 if *state.get() == GameState::Upgrade {

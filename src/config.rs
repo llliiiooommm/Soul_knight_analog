@@ -86,6 +86,7 @@ pub struct KeyMap {
     pub confirm: KeyCode,
     pub screenshot: KeyCode,
     pub minimap: KeyCode,
+    pub ability: KeyCode,
 }
 
 impl Default for KeyMap {
@@ -102,6 +103,7 @@ impl Default for KeyMap {
             confirm: KeyCode::Enter,
             screenshot: KeyCode::F12,
             minimap: KeyCode::KeyM,
+            ability: KeyCode::KeyF,
         }
     }
 }

@@ -111,8 +111,17 @@ struct EffectIndex {
     effects: Vec<EffectEntry>,
 }
 
+/// `assets/` next to the executable if present, otherwise the repository one.
+pub fn asset_root() -> std::path::PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("assets")))
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"))
+}
+
 fn read_meta(rel: &str) -> String {
-    let path = std::path::Path::new("assets").join(rel);
+    let path = asset_root().join(rel);
     std::fs::read_to_string(&path).unwrap_or_else(|e| {
         panic!(
             "cannot read asset metadata {}: {e}. Run the game from the repository root.",
@@ -295,7 +304,7 @@ pub fn setup_assets(
 /// load every .wav in an assets subdir, keyed by file stem
 fn load_dir_audio(server: &AssetServer, dir: &str) -> HashMap<String, Handle<AudioSource>> {
     let mut out = HashMap::new();
-    if let Ok(rd) = std::fs::read_dir(std::path::Path::new("assets").join(dir)) {
+    if let Ok(rd) = std::fs::read_dir(asset_root().join(dir)) {
         for e in rd.flatten() {
             let p = e.path();
             if p.extension().and_then(|s| s.to_str()) == Some("wav") {
@@ -311,7 +320,7 @@ fn load_dir_audio(server: &AssetServer, dir: &str) -> HashMap<String, Handle<Aud
 /// load every .png in an assets subdir, keyed by file stem
 fn load_dir_images(server: &AssetServer, dir: &str) -> HashMap<String, Handle<Image>> {
     let mut out = HashMap::new();
-    if let Ok(rd) = std::fs::read_dir(std::path::Path::new("assets").join(dir)) {
+    if let Ok(rd) = std::fs::read_dir(asset_root().join(dir)) {
         for e in rd.flatten() {
             let p = e.path();
             if p.extension().and_then(|s| s.to_str()) == Some("png") {

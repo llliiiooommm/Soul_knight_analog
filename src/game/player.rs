@@ -6,7 +6,8 @@ use crate::config::*;
 use crate::game::enemies::set_dir_anim;
 use crate::game::floor::{slide_move, FloorGrid};
 use crate::game::progression::RunStats;
-use crate::game::projectiles::{spawn_shot, ShotDesc};
+use crate::game::heroes::HEROES;
+use crate::game::projectiles::{spawn_shot, Bounce, ShotDesc};
 use crate::game::weapons::{fire_cooldown, pellet_dirs, weapon_damage, WEAPONS};
 use crate::game::{DamagePlayerEvent, RunEndedEvent, RunRng};
 use crate::save::SaveData;
@@ -24,6 +25,8 @@ pub struct Player {
     pub iframes: f32,
     pub fire_cd: f32,
     pub aim: Vec2,
+    pub shield_t: f32,
+    pub ability_cd: f32,
 }
 
 #[derive(Component)]
@@ -34,9 +37,10 @@ pub fn spawn_player(
     assets: &GameAssets,
     pos: Vec2,
     weapon: usize,
+    hero: usize,
 ) -> Entity {
-    let e = crate::anim::spawn_character(commands, assets, "knight", pos, Z_PLAYER, 1.0)
-        .expect("knight character missing");
+    let e = crate::anim::spawn_character(commands, assets, HEROES[hero].char, pos, Z_PLAYER, 1.0)
+        .expect("hero character missing");
     commands.entity(e).insert((
         Player {
             dash_t: 0.0,
@@ -45,6 +49,8 @@ pub fn spawn_player(
             iframes: 0.0,
             fire_cd: 0.0,
             aim: Vec2::X,
+            shield_t: 0.0,
+            ability_cd: 0.0,
         },
         RunEntity,
         FloorEntity,
@@ -155,7 +161,7 @@ pub fn player_control(
     } else {
         pl.aim
     };
-    set_dir_anim(&mut st, "knight", vel.length_squared() > 1.0, face);
+    set_dir_anim(&mut st, HEROES[stats.hero].char, vel.length_squared() > 1.0, face);
 
     // i-frame blink
     pl.iframes = (pl.iframes - dt).max(0.0);
@@ -170,7 +176,8 @@ pub fn player_control(
     for child in children.iter() {
         if let Ok(mut gs) = gun_q.get_mut(child) {
             gs.flip_y = pl.aim.x < 0.0;
-            if gs.image != want.image {
+            let index = |s: &Sprite| s.texture_atlas.as_ref().map(|a| a.index);
+            if gs.image != want.image || index(&gs) != index(&want) {
                 gs.image = want.image.clone();
                 gs.texture_atlas = want.texture_atlas.clone();
             }
@@ -193,7 +200,7 @@ pub fn player_control(
         let dmg = weapon_damage(def, stats.damage_mult(&save.meta), crit);
         let muzzle = new_pos + pl.aim * 10.0;
         for d in pellet_dirs(pl.aim, def, &mut rng.0) {
-            spawn_shot(
+            let shot = spawn_shot(
                 &mut commands,
                 &assets,
                 &ShotDesc {
@@ -212,6 +219,9 @@ pub fn player_control(
                     from_player: true,
                 },
             );
+            if let Some(e) = shot.filter(|_| stats.upgrades[10] > 0) {
+                commands.entity(e).insert(Bounce(stats.upgrades[10]));
+            }
         }
         crate::anim::spawn_effect(
             &mut commands,
@@ -260,10 +270,12 @@ pub fn player_damage(
     };
     let pos = tf.translation.truncate();
     for ev in events.read() {
-        if pl.iframes > 0.0 || pl.dash_t > 0.0 {
+        if pl.iframes > 0.0 || pl.dash_t > 0.0 || pl.shield_t > 0.0 {
             continue;
         }
-        let amount = ((ev.amount as f32 * stats.armor_mult()).round() as i32).max(1);
+        // enemies hit harder from floor 6 and again from floor 11
+        let raw = ev.amount + (stats.floor / 5) as i32;
+        let amount = ((raw as f32 * stats.armor_mult()).round() as i32).max(1);
         stats.hp -= amount;
         signals.floor_no_damage = false;
         pl.iframes = HURT_IFRAMES;

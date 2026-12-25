@@ -169,6 +169,7 @@ pub struct Enemy {
     pub radius: f32,
     pub speed: f32,
     pub contact: i32,
+    pub frozen_t: f32,
 }
 
 #[derive(Component)]
@@ -212,6 +213,7 @@ pub fn spawn_enemy(
             radius: def.radius * def.scale,
             speed,
             contact: def.contact,
+            frozen_t: 0.0,
         },
         Health { cur: hp, max: hp },
         Knockback::default(),
@@ -222,7 +224,7 @@ pub fn spawn_enemy(
 }
 
 pub fn set_dir_anim(st: &mut crate::anim::AnimState, character: &str, moving: bool, dir: Vec2) {
-    let four_dir = matches!(character, "skeleton" | "goblin" | "knight");
+    let four_dir = matches!(character, "skeleton" | "goblin" | "knight" | "mage" | "archer" | "rogue");
     let two_dir = matches!(character, "ghost" | "rat" | "wolf");
     let action = if moving {
         if four_dir {
@@ -298,6 +300,11 @@ pub fn enemy_ai(
         en.attack_t -= dt * attack_rate;
         if !en.active {
             set_dir_anim(&mut st, def.char, false, Vec2::X);
+            continue;
+        }
+        if en.frozen_t > 0.0 {
+            en.frozen_t -= dt;
+            kb.0 = Vec2::ZERO;
             continue;
         }
         let dir = if dist > 0.001 {

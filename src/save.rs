@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub const SAVE_VERSION: u32 = 2;
-pub const UPGRADE_COUNT: usize = 10;
+pub const UPGRADE_COUNT: usize = 14;
 pub const PERM_COUNT: usize = 3;
 pub const ACH_COUNT: usize = 16;
 
@@ -48,6 +48,17 @@ pub struct Meta {
     pub upgrades_taken: u32,
     #[serde(default)]
     pub weapons_picked: u32,
+    // Lavka purchases (default for old saves)
+    #[serde(default)]
+    pub hero: usize,
+    #[serde(default)]
+    pub heroes_owned: Vec<usize>,
+    #[serde(default)]
+    pub pet: Option<usize>,
+    #[serde(default)]
+    pub pets_owned: Vec<usize>,
+    #[serde(default)]
+    pub next_weapon: Option<usize>,
 }
 
 /// Achievement persistence (save v2). `order` = unlock sequence (0 = locked).
@@ -85,6 +96,8 @@ pub struct RunSnapshot {
     pub cleared: Vec<usize>,
     pub opened_chests: Vec<usize>,
     pub boss_dead: bool,
+    #[serde(default)]
+    pub hero: usize,
 }
 
 #[derive(Resource, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -113,6 +126,12 @@ pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
+        .or_else(|| {
+            // Windows has no HOME by default
+            std::env::var_os("APPDATA")
+                .filter(|_| cfg!(windows))
+                .map(PathBuf::from)
+        })
         .unwrap_or_else(|| {
             let home = std::env::var_os("HOME").unwrap_or_else(|| ".".into());
             PathBuf::from(home).join(".local").join("share")
@@ -143,13 +162,18 @@ pub fn load_from(path: &Path) -> SaveData {
                 d.settings.window = Settings::default().window;
             }
             if let Some(r) = &mut d.run {
-                if r.upgrades.len() != UPGRADE_COUNT {
-                    r.upgrades = vec![0; UPGRADE_COUNT];
-                }
+                r.upgrades.resize(UPGRADE_COUNT, 0);
                 r.slot = r.slot.min(1);
-                r.weapons = [r.weapons[0].min(7), r.weapons[1].min(7)];
+                let last = crate::game::weapons::WEAPONS.len() - 1;
+                r.weapons = [r.weapons[0].min(last), r.weapons[1].min(last)];
                 r.floor = r.floor.min(crate::config::TOTAL_FLOORS - 1);
             }
+            d.meta.hero = d.meta.hero.min(crate::game::heroes::HEROES.len() - 1);
+            d.meta.pet = d.meta.pet.filter(|&p| p < crate::game::heroes::PETS.len());
+            d.meta.next_weapon = d
+                .meta
+                .next_weapon
+                .filter(|&w| w < crate::game::weapons::WEAPONS.len());
             d.ach.unlocked.resize(ACH_COUNT, false);
             d.ach.order.resize(ACH_COUNT, 0);
             d.ach.recent.retain(|&i| i < ACH_COUNT);
@@ -217,6 +241,7 @@ mod tests {
             cleared: vec![1, 2],
             opened_chests: vec![4],
             boss_dead: false,
+            hero: 0,
         });
         save_to(&p, &d).unwrap();
         let loaded = load_from(&p);

@@ -75,16 +75,16 @@ fn main() {
         .init_resource::<ui::upgrade::UpgradeOffer>()
         .init_resource::<ui::hud::MinimapState>()
         .init_resource::<ui::SettingsReturn>()
+        .init_resource::<ui::shop::ShopUi>()
         .init_resource::<ui::PauseConfirm>()
         .init_resource::<achievements::RunSignals>()
         .init_resource::<achievements::ToastQueue>()
         .add_plugins(
             DefaultPlugins
                 .set(ImagePlugin::default_nearest())
-                // Release binaries live in `target/release`, while the shipped
-                // assets remain in the repository's `assets/` directory.
+                // `assets/` next to the executable (release) or in the repository.
                 .set(AssetPlugin {
-                    file_path: format!("{}/assets", env!("CARGO_MANIFEST_DIR")),
+                    file_path: assets::asset_root().to_string_lossy().into_owned(),
                     ..default()
                 })
                 .set(WindowPlugin {
@@ -217,10 +217,14 @@ fn main() {
                 (
                     game::player::player_control,
                     game::player::gun_follow,
+                    game::heroes::hero_ability,
                     game::enemies::enemy_ai,
                     game::bosses::boss_ai,
+                    game::heroes::pet_ai,
+                    game::extras::barrels,
                     game::projectiles::projectile_step,
                     game::projectiles::apply_combat,
+                    game::extras::bullet_effects,
                     game::player::player_damage,
                     game::enemies::enemy_death,
                     game::enemies::dying_cleanup,
@@ -234,6 +238,7 @@ fn main() {
                     game::pickups::heart_pickup,
                     game::pickups::weapon_bob,
                     game::pickups::interact,
+                    game::extras::stall_interact,
                     game::camera::follow_camera,
                     game::camera::apply_shake,
                     run::on_enemy_died,
@@ -244,6 +249,7 @@ fn main() {
                     ui::hud::update_hud,
                     ui::hud::build_minimap,
                     ui::hud::update_minimap,
+                    game::heroes::ability_hud,
                 ),
                 (
                     game::elite_fx::elite_attach_visuals,
