@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-
+ 
 pub const SAVE_VERSION: u32 = 2;
 pub const UPGRADE_COUNT: usize = 14;
 pub const PERM_COUNT: usize = 3;
