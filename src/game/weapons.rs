@@ -25,7 +25,12 @@ pub struct WeaponDef {
     pub sound: &'static str,
 }
 
-pub const WEAPONS: [WeaponDef; 13] = [
+/// melee weapons swing an arc instead of firing
+pub fn is_melee(def: &WeaponDef) -> bool {
+    def.visual == "slash"
+}
+
+pub const WEAPONS: [WeaponDef; 14] = [
     WeaponDef {
         name: "Искра",
         gun: Some(7),
@@ -49,7 +54,7 @@ pub const WEAPONS: [WeaponDef; 13] = [
         name: "Оса",
         gun: Some(16),
         icon: None,
-        damage: 3.0,
+        damage: 2.5,
         fire_rate: 9.0,
         proj_speed: 300.0,
         spread_deg: 7.0,
@@ -272,6 +277,25 @@ pub const WEAPONS: [WeaponDef; 13] = [
         tint: [1.0, 0.7, 0.5],
         proj_scale: 1.3,
         sound: "shoot_launcher",
+    },
+    WeaponDef {
+        name: "Клинок стража",
+        gun: None,
+        icon: Some("sword_steel"),
+        damage: 13.0,
+        fire_rate: 2.4,
+        proj_speed: 0.0,
+        spread_deg: 0.0,
+        pellets: 1,
+        lifetime: 0.2,
+        pierce: 0,
+        aoe: 0.0,
+        knockback: 170.0,
+        visual: "slash",
+        visual_anim: "slash_right",
+        tint: [1.0, 1.0, 1.0],
+        proj_scale: 1.8,
+        sound: "dash",
     },
 ];
 

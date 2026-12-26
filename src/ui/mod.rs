@@ -1,6 +1,7 @@
 //! UI helpers, button styling and centralized action routing.
 
 pub mod achievements;
+pub mod history;
 pub mod hud;
 pub mod menu;
 pub mod menu_anim;
@@ -54,6 +55,7 @@ pub enum UiAction {
     ShakeToggle,
     ShopTab(u8),
     ShopBuy(u8),
+    OpenHistory,
     ChooseUpgrade(u8),
     PauseGame,
     OpenAchievements,
@@ -513,6 +515,7 @@ pub fn handle_actions(
                 }
             }
             UiAction::OpenShop => next.set(GameState::Shop),
+            UiAction::OpenHistory => next.set(GameState::History),
             UiAction::OpenSettings => {
                 settings_return.0 = *state.get();
                 next.set(GameState::Settings);

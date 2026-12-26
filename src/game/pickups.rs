@@ -35,6 +35,7 @@ pub struct Chest {
     pub id: usize,
     pub kind: u8,
     pub opened: bool,
+    pub room: usize,
 }
 
 #[derive(Component)]
@@ -112,7 +113,7 @@ pub fn spawn_chest(
     kind: u8,
     id: usize,
     opened: bool,
-    _room: usize,
+    room: usize,
 ) {
     let p = crate::game::dungeon::tile_center(tile.0, tile.1);
     grid.set_solid(tile.0, tile.1, true);
@@ -126,7 +127,12 @@ pub fn spawn_chest(
             ..default()
         },
         Transform::from_xyz(p.x, p.y, Z_PROP),
-        Chest { id, kind, opened },
+        Chest {
+            id,
+            kind,
+            opened,
+            room,
+        },
         RunEntity,
         FloorEntity,
     ));
@@ -264,6 +270,7 @@ pub fn interact(
     mut sfx: EventWriter<SfxEvent>,
     mut next_floor: EventWriter<NextFloorEvent>,
     mut offer: EventWriter<OfferUpgradeEvent>,
+    mut grid: ResMut<FloorGrid>,
 ) {
     hint.0.clear();
     let Ok(player) = player_q.single() else {
@@ -305,16 +312,43 @@ pub fn interact(
                     chest.opened = true;
                     save.meta.chests_opened += 1;
                     stats.opened_chests.push(chest.id);
+                    let pos = tf.translation.truncate();
+                    // some wooden and iron chests bite back
+                    if chest.kind < 2 && rng.0.gen_bool(0.12) {
+                        let (tx, ty) = crate::game::dungeon::world_to_tile(pos);
+                        grid.set_solid(tx, ty, false);
+                        crate::game::enemies::spawn_enemy(
+                            &mut commands,
+                            &assets,
+                            crate::game::enemies::MIMIC,
+                            pos,
+                            chest.room,
+                            stats.floor,
+                            &mut rng.0,
+                            true,
+                        );
+                        crate::anim::spawn_effect(
+                            &mut commands,
+                            &assets,
+                            "smoke_puff",
+                            "puff",
+                            pos,
+                            1.5,
+                            Color::WHITE,
+                        );
+                        commands.entity(e).despawn();
+                        sfx.write(SfxEvent::new("boss_roar"));
+                        return;
+                    }
                     if let Some(atlas) = &mut sprite.texture_atlas {
                         atlas.index = assets.dungeon.id(chest_tile(chest.kind, true));
                     }
-                    let pos = tf.translation.truncate();
-                    let coins = 5 + rng.0.gen_range(0..=8) + chest.kind as u32 * 4;
+                    let coins = 3 + rng.0.gen_range(0..=4) + chest.kind as u32 * 3;
                     spawn_coins(&mut commands, &assets, pos, coins, &mut rng.0);
                     if rng.0.gen_bool(0.3) {
                         spawn_heart(&mut commands, &assets, pos + Vec2::new(12.0, 6.0));
                     }
-                    if rng.0.gen_bool(0.35) {
+                    if rng.0.gen_bool(0.3) {
                         let w = rng.0.gen_range(0..WEAPONS.len());
                         spawn_weapon_pickup(&mut commands, &assets, pos + Vec2::new(-12.0, 6.0), w);
                     }

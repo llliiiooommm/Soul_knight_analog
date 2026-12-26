@@ -337,15 +337,28 @@ pub fn update_hud(
         } else if coin.is_some() {
             **t = format!("{}", stats.coins);
         } else if fl.is_some() {
-            **t = format!("Этаж {} — {}", stats.floor + 1, BIOMES[floor.biome].name);
+            let boss_floor = if crate::game::floor::is_boss_floor(stats.floor) {
+                "\nвпереди босс!"
+            } else {
+                ""
+            };
+            **t = format!(
+                "Этаж {} — {}{boss_floor}",
+                stats.floor + 1,
+                BIOMES[floor.biome].name
+            );
         } else if wn.is_some() {
             **t = def.name.to_string();
         } else if ws.is_some() {
+            let extra = if crate::game::weapons::is_melee(def) {
+                "ближний бой".to_string()
+            } else {
+                format!("снарядов {}", def.pellets)
+            };
             **t = format!(
-                "Урон {:.0} · {:.1}/с · снарядов {}",
+                "Урон {:.0} · {:.1}/с · {extra}",
                 def.damage * stats.damage_mult(&save.meta),
                 def.fire_rate * stats.fire_rate_mult(),
-                def.pellets
             );
         } else if h.is_some() {
             **t = hint.0.clone();
@@ -560,6 +573,8 @@ pub fn build_minimap(
                         Some(crate::game::dungeon::RoomKind::Boss) => [150, 60, 60],
                         Some(crate::game::dungeon::RoomKind::Treasure) => [150, 120, 60],
                         Some(crate::game::dungeon::RoomKind::Start) => [70, 130, 90],
+                        Some(crate::game::dungeon::RoomKind::Altar) => [130, 90, 170],
+                        Some(crate::game::dungeon::RoomKind::Arena) => [175, 100, 45],
                         _ => [90, 90, 110],
                     };
                     let f = if current {

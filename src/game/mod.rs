@@ -8,6 +8,7 @@ pub mod elites;
 pub mod enemies;
 pub mod extras;
 pub mod floor;
+pub mod hazards;
 pub mod heroes;
 pub mod pickups;
 pub mod player;

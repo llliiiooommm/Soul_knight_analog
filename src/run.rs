@@ -9,7 +9,7 @@ use crate::game::heroes::spawn_pet;
 use crate::game::player::spawn_player;
 use crate::game::progression::{offer_upgrades, RunStats};
 use crate::game::{EnemyDiedEvent, NextFloorEvent, OfferUpgradeEvent, RunEndedEvent, RunRng};
-use crate::save::{self, SaveData};
+use crate::save::{self, RunRecord, SaveData};
 use crate::states::{FloorEntity, GameState, HudRoot, ResultsKind, RunEntity};
 use crate::ui::upgrade::UpgradeOffer;
 use bevy::prelude::*;
@@ -54,7 +54,7 @@ pub fn start_run(
     for e in &hud {
         commands.entity(e).despawn();
     }
-    let fresh = matches!(mode, RunMode::New(_));
+    let fresh = matches!(mode, RunMode::New(_) | RunMode::Retry);
     let (mut stats, cleared) = match mode {
         RunMode::New(seed) => {
             let seed = seed
@@ -187,6 +187,11 @@ pub fn next_floor(
     }
 }
 
+/// coins added to the bank for how deep the run got
+pub fn run_bonus(floor: u8, victory: bool) -> u32 {
+    5 * floor as u32 + if victory { 100 } else { 0 }
+}
+
 pub fn run_ended(
     mut events: EventReader<RunEndedEvent>,
     mut save: ResMut<SaveData>,
@@ -209,7 +214,20 @@ pub fn run_ended(
                 crate::achievements::unlock(&mut save, &mut queue, 12);
             }
         }
-        save.meta.bank += stats.coins + if ev.victory { 50 } else { 0 };
+        save.meta.bank += stats.coins + run_bonus(stats.floor, ev.victory);
+        let record = RunRecord {
+            hero: stats.hero,
+            pet: save.meta.pet,
+            weapons: stats.weapons,
+            upgrades: stats.upgrades.to_vec(),
+            floor: stats.floor,
+            kills: stats.kills,
+            coins: stats.coins,
+            time: stats.elapsed,
+            victory: ev.victory,
+        };
+        save.meta.history.insert(0, record);
+        save.meta.history.truncate(save::HISTORY_MAX);
         save.meta.runs += 1;
         save.meta.wins += u32::from(ev.victory);
         save.meta.best_floor = save.meta.best_floor.max(stats.floor);

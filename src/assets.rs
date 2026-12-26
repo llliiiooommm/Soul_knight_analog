@@ -254,6 +254,25 @@ pub fn setup_assets(
         16,
         11,
     );
+    // the mimic is a chest tile that fights: register it like a character
+    let frames = |names: &[&str], fps: f32, looping: bool| Anim {
+        indices: names.iter().map(|n| dungeon.id(n)).collect(),
+        fps,
+        looping,
+    };
+    chars.insert(
+        "mimic".to_string(),
+        CharSprite {
+            image: dungeon.image.clone(),
+            layout: dungeon.layout.clone(),
+            anims: HashMap::from([
+                ("idle".to_string(), frames(&["mimic"], 1.0, true)),
+                ("move".to_string(), frames(&["mimic", "mimic_f1"], 6.0, true)),
+                ("hit".to_string(), frames(&["mimic_f1"], 8.0, false)),
+                ("death".to_string(), frames(&["mimic_f1"], 6.0, false)),
+            ]),
+        },
+    );
     let icons = load_icon_sheet(
         &server,
         &mut layouts,

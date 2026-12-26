@@ -16,19 +16,18 @@ Procedural dungeons, 15 floors, bosses, achievements, minimap, pause, saves.
 ## RU — Русский
 
 ### Возможности
-- **15 проходимых этажей** кампании с постепенной сложностью; боссы-вехи на 5/10/15 этажах;
-  финальный экран победы после 15-го.
-- **3 биома**, чередующихся по этажам: Катакомбы (dungeon), Пещеры (village/cave),
+- **15 проходимых этажей**: 5 актов по 3 этажа, босс в конце каждого акта; экран победы после 15-го.
+- **3 биома**, меняющихся по актам: Катакомбы (dungeon), Пещеры (village/cave),
   Крипта (crypt/castle). Разный состав врагов, ловушек и декора.
 - **Процедурная генерация**: 8–10 связных комнат на этаж, seed воспроизводим,
   BFS-проверка связности и достижимости босса, fallback-планировка.
 - **Миникарта** в левом верхнем углу: весь этаж (комнаты/коридоры/двери), маркер
   игрока, подсветка текущей комнаты, посещённые/непосещённые комнаты; сворачивается
   клавишей `M` или кнопкой; обновляется при смене этажа.
-- **Бой**: 8 видов оружия (пистолет, ПП, дробовик, винтовка, гранатомёт, магический
-  посох, рельса, плазма), снаряды с hit-once/пробитием/AoE, криты, отбрасывание.
+- **Бой**: 14 видов оружия, включая лук и клинок ближнего боя; снаряды с
+  hit-once/пробитием/AoE, криты, отбрасывание.
   Удерживаемое оружие отображается на 15% меньше (масштаб 0.85).
-- **Враги**: 10 типов с разным ИИ + 3 босса с фазами и призывом миньонов.
+- **Враги**: 19 типов, новые открываются с глубиной, + 5 боссов со своими атаками и второй фазой.
 - **Игрок**: WASD, прицел мышью, ЛКМ огонь, рывок Space (i-frames), 2 слота оружия.
 - **Пауза**: кнопка в HUD и `Esc`; полная остановка симуляции; меню паузы —
   Продолжить / Настройки / В главное меню (с подтверждением и сохранением забега).
@@ -87,19 +86,19 @@ cargo clippy --all-targets --all-features -- -D warnings
 ## EN — English
 
 ### Features
-- **15 playable campaign floors** with gradual difficulty; milestone bosses on
-  floors 5 / 10 / 15; victory screen after floor 15.
-- **3 biomes** cycling per floor: Catacombs (dungeon), Caves (village/cave),
+- **15 playable campaign floors** in five acts of three; a boss closes every act;
+  victory screen after floor 15.
+- **3 biomes** changing per act: Catacombs (dungeon), Caves (village/cave),
   Crypt (crypt/castle), each with distinct enemies, traps and decor.
 - **Procedural generation**: 8–10 connected rooms per floor, reproducible seed,
   BFS connectivity / boss-reachability validation, fallback layout.
 - **Minimap** (top-left): whole floor (rooms / corridors / doors), player marker,
   current-room highlight, visited vs unvisited rooms; collapse with `M` or button;
   refreshes on floor change.
-- **Combat**: 8 weapons (pistol, SMG, shotgun, rifle, launcher, magic staff,
-  railgun, plasma); projectiles with hit-once / pierce / AoE, crits, knockback.
+- **Combat**: 14 weapons including a bow and a melee blade; projectiles with
+  hit-once / pierce / AoE, crits, knockback.
   Held weapons render 15% smaller (scale 0.85).
-- **Enemies**: 10 AI types + 3 bosses with phases and minion summons.
+- **Enemies**: 19 types unlocked by depth + 5 bosses with their own attack sets.
 - **Player**: WASD, mouse aim, LMB fire, Space dash (i-frames), 2 weapon slots.
 - **Pause**: HUD button and `Esc`; full simulation stop; pause menu offers
   Resume / Settings / Main menu (with confirmation + run snapshot).
@@ -185,19 +184,29 @@ Linux x86_64, Rust stable (tested 1.100), Bevy 0.16 system deps
 их условия не подтверждены и не выдуманы. Перед публичным распространением
 подтвердите права или замените соответствующие ассеты.
 
-## Обновление: Лавка, герои и порох
+## Лавка, герои и порох
 
 **Запуск:** установить Rust (https://rustup.rs), затем в папке проекта `cargo run --release`.
 
-**Управление:** способность героя — правая кнопка мыши или F.
+**Управление:** способность героя — правая кнопка мыши или F. Клик вне окна ставит игру на паузу.
 
-- **Лавка** (кнопка в меню): усиления, 4 героя, 2 питомца и оружие на следующую новую игру. Всё за монеты из банка.
-- **Герои:** Рыцарь (щит), Разбойник (веер ножей), Маг (заморозка), Лучник (молнии).
-- **Торговец** в стартовой комнате со 2-го этажа: лечение, оружие, усиление за монеты забега.
-- **Красные бочки** взрываются от выстрела и запускают цепную реакцию.
-- **5 новых оружий** и **4 эффекта пуль:** рикошет, поджог, заморозка, цепная молния.
-- **Сложность:** враги бьют на +1 сильнее с 6-го этажа и ещё на +1 с 11-го.
+**Забег:** 15 этажей в 5 актов по 3 этажа. Последний этаж акта — босс (Каменный Страж, Матка Роя, Король Костей, Вожак Стаи, Архимаг Пороха). На остальных этажах портал охраняют элитные стражи.
+
+**Герои:**
+
+- Рыцарь: клинок и пистолет; «Зеркало» отбрасывает врагов и 3 с отражает пули.
+- Разбойник: веер из 8 ножей (бочки не взрывает).
+- Маг: заморозка вокруг себя.
+- Лучник: молнии в 4 врагов.
+
+**Комнаты:** 8 схем укрытий, арены с волнами (в награду сундук), алтари (3 ХП за усиление), шипы и огненные сопла, бочки, мимики в сундуках.
+
+**Враги:** с глубиной появляются подрывники, большие слизни, пироманты, снайперы, ассасины, некроманты и жрецы.
+
+**Прогресс:** торговец только перед боссом; усиления редкие; эффекты пуль срабатывают реже у скорострельного оружия, заморозка не действует на боссов и не чаще раза в 4,5 с на врага.
+
+**Лавка:** оружие на следующий забег можно менять или вернуть до старта. **История** в меню хранит 30 последних забегов.
 
 **Для раздачи игры:** положите папку `assets` рядом с готовым исполняемым файлом из `target/release`.
 
-**Баланс** меняется в `src/game/heroes.rs` (герои, питомцы, цены) и `src/game/weapons.rs`.
+**Баланс:** `src/game/heroes.rs` (герои, питомцы, цены), `src/game/weapons.rs`, `src/game/enemies.rs`, `src/game/bosses.rs`.

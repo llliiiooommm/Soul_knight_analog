@@ -35,7 +35,13 @@ pub struct HitEnemyEvent {
     pub damage: f32,
     pub dir: Vec2,
     pub knockback: f32,
+    /// weapon hits roll burn / freeze / chain effects; abilities and pets do not
+    pub procs: bool,
 }
+
+/// shots fired by a hero ability: no on-hit effects, do not set off barrels
+#[derive(Component)]
+pub struct AbilityShot;
 
 #[derive(Event)]
 pub struct ExplosionEvent {
@@ -148,7 +154,13 @@ pub fn projectile_step(
     mut commands: Commands,
     assets: Res<GameAssets>,
     mut q: Query<
-        (Entity, &mut Projectile, &mut Transform, Option<&mut Bounce>),
+        (
+            Entity,
+            &mut Projectile,
+            &mut Transform,
+            Option<&mut Bounce>,
+            Option<&AbilityShot>,
+        ),
         (Without<Enemy>, Without<Player>),
     >,
     enemy_q: Query<
@@ -163,7 +175,7 @@ pub fn projectile_step(
 ) {
     let dt = time.delta_secs().min(0.05);
     let player_pos = player_q.single().ok().map(|t| t.translation.truncate());
-    for (e, mut proj, mut tf, mut bounce) in &mut q {
+    for (e, mut proj, mut tf, mut bounce, ability) in &mut q {
         let mut pos = tf.translation.truncate();
         let mut dead = false;
         let steps = ((proj.vel.length() * dt / 5.0).ceil() as i32).max(1);
@@ -223,6 +235,7 @@ pub fn projectile_step(
                             damage: proj.damage,
                             dir,
                             knockback: proj.knockback,
+                            procs: ability.is_none(),
                         });
                         crate::anim::spawn_effect(
                             &mut commands,

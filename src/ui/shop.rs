@@ -83,9 +83,22 @@ pub fn buy(save: &mut SaveData, tab: u8, i: usize) {
         }
         _ => {
             if let Some(&(weapon, cost)) = SHOP_WEAPONS.get(i) {
-                if meta.next_weapon.is_none() && meta.bank >= cost {
-                    meta.bank -= cost;
-                    meta.next_weapon = Some(weapon);
+                let price_of = |w: usize| {
+                    SHOP_WEAPONS
+                        .iter()
+                        .find(|(id, _)| *id == w)
+                        .map_or(0, |(_, c)| *c)
+                };
+                if meta.next_weapon == Some(weapon) {
+                    // changed your mind before the run: full refund
+                    meta.bank += cost;
+                    meta.next_weapon = None;
+                } else {
+                    let refund = meta.next_weapon.map_or(0, price_of);
+                    if meta.bank + refund >= cost {
+                        meta.bank = meta.bank + refund - cost;
+                        meta.next_weapon = Some(weapon);
+                    }
                 }
             }
         }
@@ -93,7 +106,7 @@ pub fn buy(save: &mut SaveData, tab: u8, i: usize) {
     save::persist(save);
 }
 
-fn picture(commands: &mut Commands, image: ImageNode, width: f32, height: f32) -> Entity {
+pub fn picture(commands: &mut Commands, image: ImageNode, width: f32, height: f32) -> Entity {
     commands
         .spawn((
             image,
@@ -107,7 +120,7 @@ fn picture(commands: &mut Commands, image: ImageNode, width: f32, height: f32) -
         .id()
 }
 
-fn portrait(commands: &mut Commands, assets: &GameAssets, name: &str) -> Entity {
+pub fn portrait(commands: &mut Commands, assets: &GameAssets, name: &str) -> Entity {
     let c = &assets.chars[name];
     let index = c
         .anims
@@ -290,7 +303,9 @@ fn build(commands: &mut Commands, assets: &GameAssets, save: &SaveData, tab: u8)
                 let img = picture(commands, image, 80.0, 50.0);
                 let desc = format!("Урон {:.0} · {:.1}/с", def.damage, def.fire_rate);
                 let (status, action) = if meta.next_weapon == Some(w) {
-                    ("ждёт забега".to_string(), "Взято")
+                    ("ждёт забега".to_string(), "Вернуть")
+                } else if meta.next_weapon.is_some() {
+                    (format!("{cost} мон."), "Заменить")
                 } else {
                     (format!("{cost} мон."), "Купить")
                 };
@@ -324,7 +339,7 @@ fn build(commands: &mut Commands, assets: &GameAssets, save: &SaveData, tab: u8)
         let note = label(
             commands,
             assets,
-            "Одно оружие на следующую новую игру",
+            "На следующую новую игру. До старта можно менять: монеты вернутся",
             12.0,
             TEXT_MAIN,
         );

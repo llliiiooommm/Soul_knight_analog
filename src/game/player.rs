@@ -6,9 +6,11 @@ use crate::config::*;
 use crate::game::enemies::set_dir_anim;
 use crate::game::floor::{slide_move, FloorGrid};
 use crate::game::progression::RunStats;
-use crate::game::heroes::HEROES;
+use crate::game::heroes::{Swing, HEROES};
 use crate::game::projectiles::{spawn_shot, Bounce, ShotDesc};
-use crate::game::weapons::{fire_cooldown, pellet_dirs, weapon_damage, weapon_mirrored, WEAPONS};
+use crate::game::weapons::{
+    fire_cooldown, is_melee, pellet_dirs, weapon_damage, weapon_mirrored, WEAPONS,
+};
 use crate::game::{DamagePlayerEvent, RunEndedEvent, RunRng};
 use crate::save::SaveData;
 use crate::states::{FloorEntity, RunEntity};
@@ -27,6 +29,8 @@ pub struct Player {
     pub aim: Vec2,
     pub shield_t: f32,
     pub ability_cd: f32,
+    /// blade sweep animation
+    pub swing_t: f32,
 }
 
 #[derive(Component)]
@@ -51,6 +55,7 @@ pub fn spawn_player(
             aim: Vec2::X,
             shield_t: 0.0,
             ability_cd: 0.0,
+            swing_t: 0.0,
         },
         RunEntity,
         FloorEntity,
@@ -166,6 +171,8 @@ pub fn player_control(
     };
     set_dir_anim(&mut st, HEROES[stats.hero].char, vel.length_squared() > 1.0, face);
 
+    pl.swing_t = (pl.swing_t - dt).max(0.0);
+
     // i-frame blink
     pl.iframes = (pl.iframes - dt).max(0.0);
     sprite.color = if pl.iframes > 0.0 && (pl.iframes * 12.0) as i32 % 2 == 0 {
@@ -204,54 +211,105 @@ pub fn player_control(
         pl.fire_cd = fire_cooldown(def, stats.fire_rate_mult());
         let crit = rng.0.gen_bool(stats.crit_chance() as f64);
         let dmg = weapon_damage(def, stats.damage_mult(&save.meta), crit);
-        let muzzle = new_pos + pl.aim * 10.0;
-        for d in pellet_dirs(pl.aim, def, &mut rng.0) {
-            let shot = spawn_shot(
+        if is_melee(def) {
+            pl.swing_t = 0.18;
+            commands.spawn((
+                Swing {
+                    pos: new_pos,
+                    dir: pl.aim,
+                    damage: dmg,
+                    knockback: def.knockback,
+                },
+                RunEntity,
+                FloorEntity,
+            ));
+            let anim = if pl.aim.x.abs() > pl.aim.y.abs() {
+                if pl.aim.x >= 0.0 {
+                    "slash_right"
+                } else {
+                    "slash_left"
+                }
+            } else if pl.aim.y >= 0.0 {
+                "slash_up"
+            } else {
+                "slash_down"
+            };
+            crate::anim::spawn_effect(
                 &mut commands,
                 &assets,
-                &ShotDesc {
-                    visual: def.visual,
-                    anim: def.visual_anim,
-                    tint: Color::srgb(def.tint[0], def.tint[1], def.tint[2]),
-                    scale: def.proj_scale * if crit { 1.3 } else { 1.0 },
-                    pos: muzzle,
-                    dir: d,
-                    speed: def.proj_speed * stats.proj_speed_mult(),
-                    damage: dmg,
-                    life: def.lifetime,
-                    pierce: def.pierce,
-                    aoe: def.aoe,
-                    knockback: def.knockback,
-                    from_player: true,
-                },
+                "slash",
+                anim,
+                new_pos + pl.aim * 18.0,
+                def.proj_scale,
+                Color::WHITE,
             );
-            if let Some(e) = shot.filter(|_| stats.upgrades[10] > 0) {
-                commands.entity(e).insert(Bounce(stats.upgrades[10]));
+        } else {
+            let muzzle = new_pos + pl.aim * 10.0;
+            for d in pellet_dirs(pl.aim, def, &mut rng.0) {
+                let shot = spawn_shot(
+                    &mut commands,
+                    &assets,
+                    &ShotDesc {
+                        visual: def.visual,
+                        anim: def.visual_anim,
+                        tint: Color::srgb(def.tint[0], def.tint[1], def.tint[2]),
+                        scale: def.proj_scale * if crit { 1.3 } else { 1.0 },
+                        pos: muzzle,
+                        dir: d,
+                        speed: def.proj_speed * stats.proj_speed_mult(),
+                        damage: dmg,
+                        life: def.lifetime,
+                        pierce: def.pierce,
+                        aoe: def.aoe,
+                        knockback: def.knockback,
+                        from_player: true,
+                    },
+                );
+                if let Some(e) = shot.filter(|_| stats.upgrades[10] > 0) {
+                    commands.entity(e).insert(Bounce(stats.upgrades[10]));
+                }
             }
+            crate::anim::spawn_effect(
+                &mut commands,
+                &assets,
+                "hit_spark",
+                "burst",
+                muzzle,
+                0.6,
+                Color::srgb(1.0, 0.9, 0.5),
+            );
         }
-        crate::anim::spawn_effect(
-            &mut commands,
-            &assets,
-            "hit_spark",
-            "burst",
-            muzzle,
-            0.6,
-            Color::srgb(1.0, 0.9, 0.5),
-        );
         sfx.write(SfxEvent::new(def.sound));
     }
 }
 
 /// rotate/position the gun child toward the aim direction
 pub fn gun_follow(
+    stats: Res<RunStats>,
     player_q: Query<(&Player, &Children)>,
     mut gun_q: Query<&mut Transform, With<GunView>>,
 ) {
+    let def = &WEAPONS[stats.weapon()];
+    let melee = is_melee(def);
+    // blade and staff icons point up-right, unlike the gun sprites
+    let diagonal = def.gun.is_none() && !weapon_mirrored(def);
     for (pl, children) in &player_q {
-        let angle = pl.aim.y.atan2(pl.aim.x);
+        let mut hold = pl.aim;
+        let mut angle = hold.y.atan2(hold.x);
+        // the blade sweeps through an arc while attacking
+        if melee && pl.swing_t > 0.0 {
+            let sweep = 1.3 - 2.6 * (1.0 - pl.swing_t / 0.18);
+            angle += if pl.aim.x < 0.0 { -sweep } else { sweep };
+            hold = Vec2::from_angle(angle);
+        }
+        if diagonal {
+            // turn the art back by 45° (mirrored when flipped)
+            let tilt = std::f32::consts::FRAC_PI_4;
+            angle += if pl.aim.x < 0.0 { tilt } else { -tilt };
+        }
         for child in children.iter() {
             if let Ok(mut t) = gun_q.get_mut(child) {
-                t.translation = Vec3::new(pl.aim.x * 7.0, pl.aim.y * 7.0 - 2.0, 0.5);
+                t.translation = Vec3::new(hold.x * 7.0, hold.y * 7.0 - 2.0, 0.5);
                 t.rotation = Quat::from_rotation_z(angle);
                 t.scale = Vec3::splat(WEAPON_HOLD_SCALE);
             }

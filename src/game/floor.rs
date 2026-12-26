@@ -6,12 +6,14 @@ use crate::audio::SfxEvent;
 use crate::config::*;
 use crate::game::dungeon::{self, Cell, Layout, RoomKind, RoomTracker};
 use crate::game::progression::RunStats;
-use crate::game::{elites, enemies, pickups, DamagePlayerEvent, EnemyDiedEvent};
+use crate::game::elites::{self, EliteKind};
+use crate::game::extras::Altar;
+use crate::game::{bosses, enemies, pickups, DamagePlayerEvent, EnemyDiedEvent};
 use crate::states::{FloorEntity, RunEntity};
 use bevy::prelude::*;
 use rand::rngs::StdRng;
 use rand::Rng;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Resource)]
 pub struct FloorGrid {
@@ -102,6 +104,8 @@ pub struct FloorState {
     pub chest_counter: usize,
     pub biome: usize,
     pub visited: HashSet<usize>,
+    /// arena rooms: waves still to come
+    pub waves: HashMap<usize, u8>,
 }
 
 #[derive(Component)]
@@ -120,6 +124,9 @@ pub struct TileAnim {
 pub struct SpikeTrap {
     pub t: f32,
     pub pos: Vec2,
+    /// first animation frame (spikes or fire vent)
+    pub base: usize,
+    pub frames: usize,
 }
 
 pub struct BiomeDef {
@@ -133,7 +140,6 @@ pub struct BiomeDef {
     pub props: &'static [&'static str],
     pub decor: &'static [&'static str],
     pub enemy_pool: &'static [usize],
-    pub boss: u8,
     pub spikes: bool,
 }
 
@@ -154,7 +160,6 @@ pub const BIOMES: [BiomeDef; 3] = [
         props: &["barrel", "crate", "urn"],
         decor: &["bones_scatter", "rubble_small", "straw_pile", "skull"],
         enemy_pool: &[0, 1, 2, 3],
-        boss: 0,
         spikes: true,
     },
     BiomeDef {
@@ -173,7 +178,6 @@ pub const BIOMES: [BiomeDef; 3] = [
         props: &["stalagmite_0", "stalagmite_1", "crystal_glow_0", "ore_iron"],
         decor: &["cave_mushrooms_0", "cave_mushrooms_1", "bones_pile"],
         enemy_pool: &[6, 7, 8, 5, 2],
-        boss: 1,
         spikes: false,
     },
     BiomeDef {
@@ -187,10 +191,21 @@ pub const BIOMES: [BiomeDef; 3] = [
         props: &["tombstone", "skull_pile", "urn_tall"],
         decor: &["bones_scatter", "ribcage", "skull", "rubble_small"],
         enemy_pool: &[4, 3, 1, 9],
-        boss: 2,
         spikes: true,
     },
 ];
+
+/// five acts of three floors; a boss guards the last floor of each act
+pub fn biome_for(floor: u8) -> usize {
+    [0, 1, 2, 1, 2][((floor / 3) as usize).min(4)]
+}
+
+pub fn is_boss_floor(floor: u8) -> bool {
+    floor % 3 == 2
+}
+
+/// champion that guards the portal on floors without a boss, per biome
+const CHAMPIONS: [usize; 3] = [9, 7, 9];
 
 fn tile_sprite(
     commands: &mut Commands,
@@ -239,7 +254,7 @@ pub fn build_floor(
         layout.rooms.len(),
         layout.boss
     );
-    let biome_idx = stats.floor as usize % BIOMES.len();
+    let biome_idx = biome_for(stats.floor);
     let biome = &BIOMES[biome_idx];
     let cells = dungeon::build_cells(&layout);
     let mut grid = FloorGrid::new(&cells, layout.w, layout.h);
@@ -361,6 +376,7 @@ pub fn build_floor(
         chest_counter: 0,
         biome: biome_idx,
         visited: HashSet::new(),
+        waves: HashMap::new(),
     };
     state.doors_open = vec![true; state.layout.doors.len()];
     state.visited.insert(state.layout.start);
@@ -404,13 +420,12 @@ fn room_targets(room: &dungeon::Room, layout: &Layout) -> Vec<(i32, i32)> {
     targets
 }
 
-fn room_connected(room: &dungeon::Room, layout: &Layout, grid: &FloorGrid) -> bool {
+/// every free interior tile is reachable from the room centre
+fn room_open(room: &dungeon::Room, grid: &FloorGrid) -> bool {
     let (x0, y0, x1, y1) = dungeon::room_rect(room);
-    let targets = room_targets(room, layout);
-    let start = targets[0];
-    let mut seen = HashSet::new();
+    let start = ((x0 + x1) / 2, (y0 + y1) / 2);
+    let mut seen = HashSet::from([start]);
     let mut q = std::collections::VecDeque::from([start]);
-    seen.insert(start);
     while let Some((x, y)) = q.pop_front() {
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             let n = (x + dx, y + dy);
@@ -418,17 +433,174 @@ fn room_connected(room: &dungeon::Room, layout: &Layout, grid: &FloorGrid) -> bo
                 && n.0 <= x1
                 && n.1 >= y0
                 && n.1 <= y1
-                && !seen.contains(&n)
                 && !grid.is_solid(n.0, n.1)
+                && seen.insert(n)
             {
-                seen.insert(n);
                 q.push_back(n);
             }
         }
     }
-    targets
-        .iter()
-        .all(|t| seen.contains(t) || grid.is_solid(t.0, t.1))
+    room_free_tiles(room, grid).iter().all(|t| seen.contains(t))
+}
+
+fn block(v: &mut Vec<(i32, i32)>, x0: i32, y0: i32, x1: i32, y1: i32) {
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            v.push((x, y));
+        }
+    }
+}
+
+/// obstacle layouts in interior coordinates of a 19x13 room; the central
+/// cross that links the doors is filtered out afterwards
+fn obstacle_pattern(pattern: u32, rng: &mut StdRng) -> Vec<(i32, i32)> {
+    let mut v = vec![];
+    match pattern {
+        // four pillars
+        0 => {
+            block(&mut v, 3, 2, 4, 3);
+            block(&mut v, 14, 2, 15, 3);
+            block(&mut v, 3, 9, 4, 10);
+            block(&mut v, 14, 9, 15, 10);
+        }
+        // two colonnades
+        1 => {
+            for x in [2, 5, 7, 11, 13, 16] {
+                v.push((x, 3));
+                v.push((x, 9));
+            }
+        }
+        // long walls
+        2 => {
+            block(&mut v, 3, 3, 7, 3);
+            block(&mut v, 11, 3, 15, 3);
+            block(&mut v, 3, 9, 7, 9);
+            block(&mut v, 11, 9, 15, 9);
+        }
+        // side screens
+        3 => {
+            block(&mut v, 5, 2, 5, 4);
+            block(&mut v, 5, 8, 5, 10);
+            block(&mut v, 13, 2, 13, 4);
+            block(&mut v, 13, 8, 13, 10);
+        }
+        // broken ring
+        4 => {
+            block(&mut v, 6, 3, 8, 3);
+            block(&mut v, 11, 3, 12, 3);
+            block(&mut v, 6, 9, 8, 9);
+            block(&mut v, 11, 9, 12, 9);
+            block(&mut v, 4, 4, 4, 5);
+            block(&mut v, 14, 4, 14, 5);
+            v.push((4, 8));
+            v.push((14, 8));
+        }
+        // corner nooks
+        5 => {
+            for (x, y, dx, dy) in [(2, 2, 1, 1), (16, 2, -1, 1), (2, 10, 1, -1), (16, 10, -1, -1)] {
+                v.push((x, y));
+                v.push((x + dx, y));
+                v.push((x + 2 * dx, y));
+                v.push((x, y + dy));
+            }
+        }
+        // diagonals
+        6 => {
+            for i in 0..3 {
+                v.push((4 + i, 2 + i));
+                v.push((14 - i, 2 + i));
+                v.push((4 + i, 10 - i));
+                v.push((14 - i, 10 - i));
+            }
+        }
+        // scattered props
+        _ => {
+            for _ in 0..rng.gen_range(6..=11) {
+                v.push((rng.gen_range(1..18), rng.gen_range(1..12)));
+            }
+        }
+    }
+    v
+}
+
+/// place a group of enemies away from the doorways; returns how many
+#[allow(clippy::too_many_arguments)]
+fn spawn_group(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    grid: &FloorGrid,
+    rng: &mut StdRng,
+    room: &dungeon::Room,
+    layout: &Layout,
+    floor: u8,
+    natives: &[usize],
+    count: usize,
+    avoid: Option<Vec2>,
+    active: bool,
+) -> usize {
+    let doors = room_targets(room, layout);
+    let cand: Vec<(i32, i32)> = room_free_tiles(room, grid)
+        .into_iter()
+        .filter(|&t| {
+            doors
+                .iter()
+                .skip(1)
+                .all(|d| (t.0 - d.0).abs() + (t.1 - d.1).abs() >= 5)
+                && avoid.map_or(true, |p| (dungeon::tile_center(t.0, t.1) - p).length() > 64.0)
+        })
+        .collect();
+    if cand.is_empty() {
+        return 0;
+    }
+    let pool = enemies::roster(floor, natives);
+    let mut counts: HashMap<usize, usize> = HashMap::new();
+    let mut elites_in_room = 0u8;
+    for _ in 0..count {
+        let (tx, ty) = cand[rng.gen_range(0..cand.len())];
+        let mut def = pool[rng.gen_range(0..pool.len())];
+        if counts.get(&def).copied().unwrap_or(0) >= enemies::room_cap(def) {
+            def = natives[rng.gen_range(0..natives.len())];
+        }
+        *counts.entry(def).or_insert(0) += 1;
+        let pos = dungeon::tile_center(tx, ty);
+        let enemy =
+            enemies::spawn_enemy(commands, assets, def, pos, room.id, floor, rng, active);
+        if let Some(kind) = elites::roll_elite(rng, floor, def, elites_in_room) {
+            elites::make_elite(commands, enemy, kind, floor);
+            elites_in_room += 1;
+        }
+        // reinforcements arrive with a puff of smoke
+        if active {
+            crate::anim::spawn_effect(commands, assets, "smoke_puff", "puff", pos, 1.2, Color::WHITE);
+        }
+    }
+    count
+}
+
+fn spawn_altar(commands: &mut Commands, assets: &GameAssets, room: usize, cx: i32, cy: i32) {
+    let sheet = &assets.dungeon;
+    tile_sprite(commands, sheet, sheet.id("altar_l"), cx, cy, Z_PICKUP);
+    tile_sprite(commands, sheet, sheet.id("altar_r"), cx + 1, cy, Z_PICKUP);
+    let frames = vec![
+        sheet.id("brazier"),
+        sheet.id("brazier_f1"),
+        sheet.id("brazier_f2"),
+    ];
+    for tx in [cx - 2, cx + 3] {
+        let e = tile_sprite(commands, sheet, frames[0], tx, cy, Z_PICKUP);
+        commands.entity(e).insert(TileAnim {
+            frames: frames.clone(),
+            fps: 6.0,
+            t: 0.0,
+        });
+    }
+    let pos = dungeon::tile_center(cx, cy) + Vec2::new(TILE / 2.0, 0.0);
+    commands.spawn((
+        Transform::from_xyz(pos.x, pos.y, Z_PICKUP),
+        Altar { id: room },
+        RunEntity,
+        FloorEntity,
+    ));
 }
 
 fn spawn_room_contents(
@@ -447,12 +619,20 @@ fn spawn_room_contents(
         &assets.dungeon
     };
     let layout = state.layout.clone();
+    // interior columns / rows of the doorways
+    let lane_x = OUTER_W / 2 - 1;
+    let lane_y = OUTER_H / 2 - 1;
+    let in_lane = move |ix: i32, iy: i32| {
+        ix == lane_x || ix == lane_x + 1 || iy == lane_y || iy == lane_y + 1
+    };
+    let mut golden_placed = false;
     for room in &layout.rooms {
         let (x0, y0, x1, y1) = dungeon::room_rect(room);
-        let center = dungeon::tile_center((x0 + x1) / 2, (y0 + y1) / 2);
+        let (cx, cy) = ((x0 + x1) / 2, (y0 + y1) / 2);
+        let center = dungeon::tile_center(cx, cy);
         let is_cleared = cleared.contains(&room.id);
         let free = room_free_tiles(room, grid);
-        for _ in 0..rng.gen_range(2..=4) {
+        for _ in 0..rng.gen_range(3..=6) {
             if !free.is_empty() {
                 let (tx, ty) = free[rng.gen_range(0..free.len())];
                 let name = biome.decor[rng.gen_range(0..biome.decor.len())];
@@ -462,16 +642,18 @@ fn spawn_room_contents(
         match room.kind {
             RoomKind::Start => {}
             RoomKind::Treasure => {
-                for (i, &kind) in [2u8, 0].iter().enumerate() {
-                    let tx = (x0 + x1) / 2 + (i as i32 * 4 - 2);
-                    let ty = (y0 + y1) / 2;
+                // one golden chest (a free upgrade) per act
+                let golden = stats.floor % 3 == 1 && !golden_placed;
+                golden_placed |= golden;
+                for (i, kind) in [if golden { 2u8 } else { 1 }, 0].into_iter().enumerate() {
+                    let tx = cx + (i as i32 * 4 - 2);
                     let id = state.chest_counter;
                     state.chest_counter += 1;
                     pickups::spawn_chest(
                         commands,
                         assets,
                         grid,
-                        (tx, ty),
+                        (tx, cy),
                         kind,
                         id,
                         stats.opened_chests.contains(&id),
@@ -479,54 +661,50 @@ fn spawn_room_contents(
                     );
                 }
             }
-            RoomKind::Combat | RoomKind::Boss => {
+            RoomKind::Altar => spawn_altar(commands, assets, room.id, cx, cy),
+            RoomKind::Combat | RoomKind::Arena | RoomKind::Boss => {
                 if room.kind == RoomKind::Combat {
-                    for _ in 0..(2 + (stats.floor / 4).min(3)) {
-                        let cand: Vec<(i32, i32)> = free
-                            .iter()
-                            .copied()
-                            .filter(|&(tx, ty)| {
-                                let rel_x = tx - x0 + 1;
-                                let rel_y = ty - y0 + 1;
-                                !(rel_y == 6 || rel_y == 7 || rel_x == 8 || rel_x == 9)
-                                    && !grid.is_solid(tx, ty)
-                            })
-                            .collect();
-                        if cand.is_empty() {
-                            break;
+                    let pattern = rng.gen_range(0..8);
+                    let prop = biome.props[rng.gen_range(0..biome.props.len())];
+                    for (ix, iy) in obstacle_pattern(pattern, rng) {
+                        if in_lane(ix, iy) {
+                            continue;
                         }
-                        let (tx, ty) = cand[rng.gen_range(0..cand.len())];
+                        let (tx, ty) = (x0 + ix, y0 + iy);
+                        if grid.is_solid(tx, ty) {
+                            continue;
+                        }
                         grid.set_solid(tx, ty, true);
-                        if room_connected(room, &layout, grid) {
-                            let name = biome.props[rng.gen_range(0..biome.props.len())];
-                            tile_sprite(commands, sheet, sheet.id(name), tx, ty, Z_PROP);
+                        if room_open(room, grid) {
+                            tile_sprite(commands, sheet, sheet.id(prop), tx, ty, Z_PROP);
                         } else {
                             grid.set_solid(tx, ty, false);
                         }
                     }
                 }
-                if biome.spikes && room.kind == RoomKind::Combat && !is_cleared {
-                    for _ in 0..(1 + (stats.floor / 2).min(4)) {
-                        let cand: Vec<(i32, i32)> = free
-                            .iter()
-                            .copied()
-                            .filter(|&(tx, ty)| !grid.is_solid(tx, ty))
-                            .collect();
+                if room.kind == RoomKind::Combat && !is_cleared {
+                    let (name, frames, n) = if biome.spikes {
+                        ("spikes", 4, 2 + (stats.floor / 2).min(5))
+                    } else {
+                        ("fire_vent", 3, 1 + (stats.floor / 3).min(3))
+                    };
+                    let base = assets.dungeon.id(name);
+                    let cand: Vec<(i32, i32)> = room_free_tiles(room, grid)
+                        .into_iter()
+                        .filter(|&(tx, ty)| !in_lane(tx - x0, ty - y0))
+                        .collect();
+                    for _ in 0..n {
                         if cand.is_empty() {
                             break;
                         }
                         let (tx, ty) = cand[rng.gen_range(0..cand.len())];
-                        let e = tile_sprite(
-                            commands,
-                            &assets.dungeon,
-                            assets.dungeon.id("spikes"),
-                            tx,
-                            ty,
-                            Z_DECAL + 0.1,
-                        );
+                        let e =
+                            tile_sprite(commands, &assets.dungeon, base, tx, ty, Z_DECAL + 0.1);
                         commands.entity(e).insert(SpikeTrap {
                             t: rng.gen_range(0.0..2.6),
                             pos: dungeon::tile_center(tx, ty),
+                            base,
+                            frames,
                         });
                     }
                 }
@@ -537,49 +715,88 @@ fn spawn_room_contents(
                     }
                     continue;
                 }
-                if room.kind == RoomKind::Boss {
-                    crate::game::bosses::spawn_boss(
-                        commands,
-                        assets,
-                        biome.boss,
-                        center,
-                        room.id,
-                        stats.floor,
-                    );
-                    state.tracker.register(room.id);
-                } else {
-                    let count = 4 + (stats.floor / 3).min(4) + rng.gen_range(0..=2);
-                    let mut elites_in_room = 0u8;
-                    for _ in 0..count {
-                        let cand: Vec<(i32, i32)> = free
-                            .iter()
-                            .copied()
-                            .filter(|&(tx, ty)| !grid.is_solid(tx, ty))
-                            .collect();
-                        if cand.is_empty() {
-                            break;
-                        }
-                        let (tx, ty) = cand[rng.gen_range(0..cand.len())];
-                        let pos = dungeon::tile_center(tx, ty);
-                        let def = biome.enemy_pool[rng.gen_range(0..biome.enemy_pool.len())];
-                        let enemy = enemies::spawn_enemy(
+                let spawned = match room.kind {
+                    RoomKind::Boss if is_boss_floor(stats.floor) => {
+                        bosses::spawn_boss(
                             commands,
                             assets,
-                            def,
-                            pos,
+                            stats.floor / 3,
+                            center,
+                            room.id,
+                            stats.floor,
+                        );
+                        1
+                    }
+                    RoomKind::Boss => {
+                        // portal guardian: an elite champion with an escort
+                        let champion = enemies::spawn_enemy(
+                            commands,
+                            assets,
+                            CHAMPIONS[state.biome],
+                            center,
                             room.id,
                             stats.floor,
                             rng,
                             false,
                         );
-                        if let Some(kind) =
-                            elites::roll_elite(rng, stats.floor, def, elites_in_room)
-                        {
-                            elites::make_elite(commands, enemy, kind, stats.floor);
-                            elites_in_room += 1;
-                        }
-                        state.tracker.register(room.id);
+                        let kind = if rng.gen_bool(0.5) {
+                            EliteKind::Armored
+                        } else {
+                            EliteKind::Regenerating
+                        };
+                        elites::make_elite(commands, champion, kind, stats.floor);
+                        1 + spawn_group(
+                            commands,
+                            assets,
+                            grid,
+                            rng,
+                            room,
+                            &layout,
+                            stats.floor,
+                            biome.enemy_pool,
+                            3 + (stats.floor / 4).min(3) as usize,
+                            None,
+                            false,
+                        )
                     }
+                    RoomKind::Arena => {
+                        state
+                            .waves
+                            .insert(room.id, if stats.floor < 3 { 1 } else { 2 });
+                        spawn_group(
+                            commands,
+                            assets,
+                            grid,
+                            rng,
+                            room,
+                            &layout,
+                            stats.floor,
+                            biome.enemy_pool,
+                            4 + (stats.floor / 4).min(2) as usize,
+                            None,
+                            false,
+                        )
+                    }
+                    _ => {
+                        let count =
+                            5 + (stats.floor / 3).min(4) as usize + rng.gen_range(0..=1usize);
+                        spawn_group(
+                            commands,
+                            assets,
+                            grid,
+                            rng,
+                            room,
+                            &layout,
+                            stats.floor,
+                            biome.enemy_pool,
+                            count,
+                            None,
+                            false,
+                        )
+                    }
+                };
+                for _ in 0..spawned {
+                    state.tracker.register(room.id);
                 }
             }
         }
@@ -648,7 +865,7 @@ pub fn room_logic(
             state.active_room = Some(room_id);
             state.visited.insert(room_id);
             let kind = state.layout.rooms[room_id].kind;
-            let combat = matches!(kind, RoomKind::Combat | RoomKind::Boss);
+            let combat = matches!(kind, RoomKind::Combat | RoomKind::Boss | RoomKind::Arena);
             if combat && !state.tracker.cleared.contains(&room_id) {
                 for (_, mut en, _) in &mut enemy_q {
                     if en.room == room_id {
@@ -656,7 +873,7 @@ pub fn room_logic(
                     }
                 }
                 state.pending_close = Some(room_id);
-                if kind == RoomKind::Boss {
+                if kind == RoomKind::Boss && is_boss_floor(stats.floor) {
                     sfx.write(SfxEvent::new("boss_roar"));
                     shake.write(super::ShakeEvent { amount: 6.0 });
                 }
@@ -681,6 +898,30 @@ pub fn room_logic(
         }
     }
     for ev in died.read() {
+        // arena: send the next wave before the last death clears the room
+        let waves = state.waves.get(&ev.room).copied().unwrap_or(0);
+        if waves > 0 && state.tracker.alive.get(&ev.room) == Some(&1) {
+            state.waves.insert(ev.room, waves - 1);
+            let layout = state.layout.clone();
+            let natives = BIOMES[state.biome].enemy_pool;
+            let spawned = spawn_group(
+                &mut commands,
+                &assets,
+                &grid,
+                &mut rng.0,
+                &layout.rooms[ev.room],
+                &layout,
+                stats.floor,
+                natives,
+                4 + (stats.floor / 4).min(2) as usize,
+                Some(pp),
+                true,
+            );
+            for _ in 0..spawned {
+                state.tracker.register(ev.room);
+            }
+            sfx.write(SfxEvent::new("boss_roar"));
+        }
         if state.tracker.on_death(ev.room) {
             clear_room(
                 &mut commands,
@@ -690,7 +931,16 @@ pub fn room_logic(
                 &mut rng,
                 &mut sfx,
                 ev.room,
+                pp,
             );
+            // no boss here: beating the guardians opens the way down
+            if state.layout.rooms[ev.room].kind == RoomKind::Boss && !is_boss_floor(stats.floor) {
+                stats.boss_dead = true;
+                let (x0, y0, x1, y1) = dungeon::room_rect(&state.layout.rooms[ev.room]);
+                let center = dungeon::tile_center((x0 + x1) / 2, (y0 + y1) / 2);
+                pickups::spawn_portal(&mut commands, &assets, center);
+                sfx.write(SfxEvent::new("upgrade"));
+            }
         }
     }
     for ev in boss_died.read() {
@@ -718,6 +968,7 @@ pub fn room_logic(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn clear_room(
     commands: &mut Commands,
     state: &mut FloorState,
@@ -726,19 +977,25 @@ fn clear_room(
     rng: &mut super::RunRng,
     sfx: &mut EventWriter<SfxEvent>,
     room: usize,
+    player: Vec2,
 ) {
     set_doors(state, grid, room, true);
     sfx.write(SfxEvent::new("door_open"));
-    if state.layout.rooms[room].kind == RoomKind::Combat && rng.0.gen_bool(0.45) {
-        let r = &state.layout.rooms[room];
-        let (x0, y0, x1, y1) = dungeon::room_rect(r);
-        for _ in 0..12 {
+    let chest = match state.layout.rooms[room].kind {
+        RoomKind::Arena => Some(1),
+        RoomKind::Combat if rng.0.gen_bool(0.25) => Some(0),
+        _ => None,
+    };
+    if let Some(kind) = chest {
+        let (x0, y0, x1, y1) = dungeon::room_rect(&state.layout.rooms[room]);
+        for _ in 0..30 {
             let tx = rng.0.gen_range(x0..=x1);
             let ty = rng.0.gen_range(y0..=y1);
-            if !grid.is_solid(tx, ty) {
+            // never drop the chest on top of the player
+            if !grid.is_solid(tx, ty) && (dungeon::tile_center(tx, ty) - player).length() > 28.0 {
                 let id = state.chest_counter;
                 state.chest_counter += 1;
-                pickups::spawn_chest(commands, assets, grid, (tx, ty), 0, id, false, room);
+                pickups::spawn_chest(commands, assets, grid, (tx, ty), kind, id, false, room);
                 break;
             }
         }
@@ -767,12 +1024,10 @@ pub fn door_visuals(
 
 pub fn spike_traps(
     time: Res<Time>,
-    assets: Res<GameAssets>,
     mut q: Query<(&mut SpikeTrap, &mut Sprite)>,
     player_q: Query<&Transform, With<super::player::Player>>,
     mut dmg: EventWriter<DamagePlayerEvent>,
 ) {
-    let base = assets.dungeon.id("spikes");
     let Ok(player) = player_q.single() else {
         return;
     };
@@ -780,7 +1035,7 @@ pub fn spike_traps(
     for (mut trap, mut sprite) in &mut q {
         trap.t += time.delta_secs();
         let c = trap.t % 2.6;
-        let frame = if c < 1.6 {
+        let phase: usize = if c < 1.6 {
             0
         } else if c < 2.0 {
             1
@@ -790,7 +1045,7 @@ pub fn spike_traps(
             3
         };
         if let Some(atlas) = &mut sprite.texture_atlas {
-            atlas.index = base + frame;
+            atlas.index = trap.base + phase.min(trap.frames - 1);
         }
         if c >= 2.0 && (pp - trap.pos).length() < 11.0 {
             dmg.write(DamagePlayerEvent {

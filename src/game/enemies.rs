@@ -1,12 +1,15 @@
 //! Enemy archetype table, spawning and AI behaviours.
 
+use crate::anim::FxTtl;
 use crate::assets::GameAssets;
 use crate::audio::SfxEvent;
 use crate::config::*;
 use crate::game::elite_fx::{EliteFx, EliteVisual};
 use crate::game::elites::{self, Elite, EliteKind};
-use crate::game::floor::{slide_move, FloorGrid};
+use crate::game::floor::{slide_move, FloorGrid, FloorState};
+use crate::game::hazards::{spawn_hazard, HazardTex};
 use crate::game::player::Player;
+use crate::game::progression::RunStats;
 use crate::game::projectiles::ExplosionEvent;
 use crate::game::{pickups, projectiles, DamagePlayerEvent, EnemyDiedEvent, RunRng};
 use crate::states::{FloorEntity, RunEntity};
@@ -14,7 +17,7 @@ use bevy::prelude::*;
 use rand::rngs::StdRng;
 use rand::Rng;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Behavior {
     Chaser,
     Shooter { range: f32, interval: f32 },
@@ -22,6 +25,20 @@ pub enum Behavior {
     Radial { interval: f32, count: u8 },
     Heavy,
     Phaser,
+    /// marks the ground under the player, then it explodes
+    Caster { interval: f32 },
+    /// teleports behind the player and lunges
+    Blink { interval: f32 },
+    /// keeps away and calls rats
+    Summoner { interval: f32 },
+    /// runs up and blows itself up
+    Bomber,
+    /// aims along a visible line, then fires a very fast arrow
+    Sniper { interval: f32 },
+    /// heals nearby enemies (see healer_pulse)
+    Healer { interval: f32 },
+    /// bursts into small slimes on death
+    Splitter,
 }
 
 pub struct EnemyDef {
@@ -34,126 +51,156 @@ pub struct EnemyDef {
     pub contact: i32,
     pub coins: (u8, u8),
     pub behavior: Behavior,
+    pub tint: [f32; 3],
 }
 
-pub const ENEMY_DEFS: [EnemyDef; 10] = [
+const fn foe(
+    name: &'static str,
+    char: &'static str,
+    hp: f32,
+    speed: f32,
+    contact: i32,
+    coins: (u8, u8),
+    behavior: Behavior,
+) -> EnemyDef {
     EnemyDef {
-        name: "Слизень",
-        char: "slime",
+        name,
+        char,
         scale: 1.0,
-        hp: 10.0,
-        speed: 45.0,
+        hp,
+        speed,
         radius: 6.0,
-        contact: 2,
-        coins: (1, 2),
-        behavior: Behavior::Chaser,
-    },
-    EnemyDef {
-        name: "Гоблин-метатель",
-        char: "goblin",
-        scale: 1.0,
-        hp: 12.0,
-        speed: 55.0,
-        radius: 6.0,
-        contact: 2,
-        coins: (1, 3),
-        behavior: Behavior::Shooter {
+        contact,
+        coins,
+        behavior,
+        tint: [1.0, 1.0, 1.0],
+    }
+}
+
+pub const RAT: usize = 6;
+pub const CASTER: usize = 10;
+pub const ASSASSIN: usize = 11;
+pub const NECRO: usize = 12;
+pub const BOMBER: usize = 13;
+pub const SNIPER: usize = 14;
+pub const BIG_SLIME: usize = 15;
+pub const PRIEST: usize = 16;
+pub const MIMIC: usize = 17;
+pub const SLIMELING: usize = 18;
+
+pub const ENEMY_DEFS: [EnemyDef; 19] = [
+    foe("Слизень", "slime", 10.0, 45.0, 2, (0, 1), Behavior::Chaser),
+    foe(
+        "Гоблин-метатель",
+        "goblin",
+        12.0,
+        55.0,
+        2,
+        (0, 1),
+        Behavior::Shooter {
             range: 110.0,
             interval: 1.8,
         },
-    },
+    ),
     EnemyDef {
-        name: "Нетопырь",
-        char: "bat",
-        scale: 1.0,
-        hp: 6.0,
-        speed: 85.0,
         radius: 5.0,
-        contact: 1,
-        coins: (0, 1),
-        behavior: Behavior::Dasher { interval: 2.2 },
+        ..foe("Нетопырь", "bat", 6.0, 85.0, 1, (0, 1), Behavior::Dasher { interval: 2.2 })
     },
-    EnemyDef {
-        name: "Костяк",
-        char: "skeleton",
-        scale: 1.0,
-        hp: 18.0,
-        speed: 50.0,
-        radius: 6.0,
-        contact: 3,
-        coins: (2, 3),
-        behavior: Behavior::Chaser,
-    },
-    EnemyDef {
-        name: "Призрак",
-        char: "ghost",
-        scale: 1.0,
-        hp: 14.0,
-        speed: 38.0,
-        radius: 6.0,
-        contact: 2,
-        coins: (1, 2),
-        behavior: Behavior::Phaser,
-    },
-    EnemyDef {
-        name: "Споровик",
-        char: "mushroom",
-        scale: 1.0,
-        hp: 16.0,
-        speed: 0.0,
-        radius: 6.0,
-        contact: 2,
-        coins: (1, 2),
-        behavior: Behavior::Radial {
+    foe("Костяк", "skeleton", 18.0, 50.0, 3, (0, 1), Behavior::Chaser),
+    foe("Призрак", "ghost", 14.0, 38.0, 2, (0, 1), Behavior::Phaser),
+    foe(
+        "Споровик",
+        "mushroom",
+        16.0,
+        0.0,
+        2,
+        (0, 1),
+        Behavior::Radial {
             interval: 3.2,
             count: 8,
         },
-    },
+    ),
     EnemyDef {
-        name: "Крыса",
-        char: "rat",
-        scale: 1.0,
-        hp: 7.0,
-        speed: 95.0,
         radius: 5.0,
-        contact: 1,
-        coins: (0, 1),
-        behavior: Behavior::Chaser,
+        ..foe("Крыса", "rat", 7.0, 95.0, 1, (0, 1), Behavior::Chaser)
     },
+    foe("Волк", "wolf", 16.0, 80.0, 3, (0, 1), Behavior::Dasher { interval: 2.6 }),
+    foe("Паук", "spider", 12.0, 70.0, 2, (0, 1), Behavior::Chaser),
     EnemyDef {
-        name: "Волк",
-        char: "wolf",
-        scale: 1.0,
-        hp: 16.0,
-        speed: 80.0,
-        radius: 6.0,
-        contact: 3,
-        coins: (1, 3),
-        behavior: Behavior::Dasher { interval: 2.6 },
-    },
-    EnemyDef {
-        name: "Паук",
-        char: "spider",
-        scale: 1.0,
-        hp: 12.0,
-        speed: 70.0,
-        radius: 6.0,
-        contact: 2,
-        coins: (1, 2),
-        behavior: Behavior::Chaser,
-    },
-    EnemyDef {
-        name: "Голем",
-        char: "golem",
         scale: 1.3,
-        hp: 45.0,
-        speed: 30.0,
         radius: 8.0,
-        contact: 4,
-        coins: (3, 5),
-        behavior: Behavior::Heavy,
+        ..foe("Голем", "golem", 45.0, 30.0, 4, (1, 3), Behavior::Heavy)
+    },
+    EnemyDef {
+        tint: [1.0, 0.45, 0.35],
+        ..foe("Пиромант", "mage", 14.0, 45.0, 2, (0, 1), Behavior::Caster { interval: 2.8 })
+    },
+    EnemyDef {
+        tint: [0.75, 0.4, 1.0],
+        ..foe("Ассасин", "rogue", 14.0, 62.0, 3, (0, 1), Behavior::Blink { interval: 3.2 })
+    },
+    EnemyDef {
+        tint: [0.5, 1.0, 0.5],
+        ..foe("Некромант", "elder", 24.0, 40.0, 2, (1, 2), Behavior::Summoner { interval: 4.5 })
+    },
+    EnemyDef {
+        scale: 1.2,
+        tint: [1.0, 0.5, 0.25],
+        ..foe("Крыса-подрывник", "rat", 9.0, 78.0, 1, (0, 1), Behavior::Bomber)
+    },
+    EnemyDef {
+        tint: [1.0, 0.5, 0.55],
+        ..foe("Снайпер", "archer", 12.0, 50.0, 2, (0, 1), Behavior::Sniper { interval: 3.2 })
+    },
+    EnemyDef {
+        scale: 1.7,
+        radius: 6.0,
+        tint: [0.65, 1.0, 0.75],
+        ..foe("Большой слизень", "slime", 30.0, 32.0, 3, (0, 1), Behavior::Splitter)
+    },
+    EnemyDef {
+        tint: [1.0, 0.95, 0.55],
+        ..foe("Жрец", "villager", 20.0, 42.0, 1, (1, 2), Behavior::Healer { interval: 3.0 })
+    },
+    EnemyDef {
+        radius: 7.0,
+        ..foe("Мимик", "mimic", 45.0, 70.0, 3, (6, 10), Behavior::Dasher { interval: 1.8 })
+    },
+    EnemyDef {
+        scale: 0.7,
+        radius: 5.0,
+        tint: [0.65, 1.0, 0.75],
+        ..foe("Слизнёк", "slime", 5.0, 62.0, 1, (0, 0), Behavior::Chaser)
     },
 ];
+
+/// enemy pool for a floor: biome natives plus newcomers unlocked by depth
+pub fn roster(floor: u8, natives: &[usize]) -> Vec<usize> {
+    let mut pool = natives.to_vec();
+    for (from, id) in [
+        (1, BOMBER),
+        (2, BIG_SLIME),
+        (3, CASTER),
+        (4, SNIPER),
+        (6, ASSASSIN),
+        (7, NECRO),
+        (9, PRIEST),
+    ] {
+        if floor >= from {
+            pool.push(id);
+        }
+    }
+    pool
+}
+
+/// at most this many of one support enemy per room
+pub fn room_cap(def: usize) -> usize {
+    match def {
+        NECRO | PRIEST => 1,
+        CASTER | SNIPER => 2,
+        _ => usize::MAX,
+    }
+}
 
 #[derive(Component)]
 pub struct Enemy {
@@ -170,6 +217,12 @@ pub struct Enemy {
     pub speed: f32,
     pub contact: i32,
     pub frozen_t: f32,
+    /// no bullet freeze while this runs, so nobody is stun-locked
+    pub chill_cd: f32,
+    /// telegraph before an attack
+    pub windup_t: f32,
+    /// summons left (necromancer) / fuse not yet spent (bomber)
+    pub charges: u8,
 }
 
 #[derive(Component)]
@@ -183,6 +236,10 @@ pub struct Knockback(pub Vec2);
 
 #[derive(Component)]
 pub struct Dying;
+
+/// summoned and split enemies drop no coins (no farming)
+#[derive(Component)]
+pub struct NoLoot;
 
 pub fn spawn_enemy(
     commands: &mut Commands,
@@ -199,13 +256,23 @@ pub fn spawn_enemy(
     let speed = def.speed * rng.gen_range(0.9..1.1);
     let e = crate::anim::spawn_character(commands, assets, def.char, pos, Z_ENEMY, def.scale)
         .expect("enemy character missing from asset library");
+    let color = Color::srgb(def.tint[0], def.tint[1], def.tint[2]);
+    commands
+        .entity(e)
+        .entry::<Sprite>()
+        .and_modify(move |mut s| s.color = color);
+    let charges = match def.behavior {
+        Behavior::Summoner { .. } => 3,
+        Behavior::Bomber => 1,
+        _ => 0,
+    };
     commands.entity(e).insert((
         Enemy {
             def: def_id,
             room,
             active,
             hurt_t: 0.0,
-            attack_t: rng.gen_range(0.5..1.5),
+            attack_t: rng.gen_range(0.8..1.8),
             dash_t: 0.0,
             dash_dir: Vec2::X,
             unstick_t: 0.0,
@@ -214,6 +281,9 @@ pub fn spawn_enemy(
             speed,
             contact: def.contact,
             frozen_t: 0.0,
+            chill_cd: 0.0,
+            windup_t: 0.0,
+            charges,
         },
         Health { cur: hp, max: hp },
         Knockback::default(),
@@ -224,7 +294,19 @@ pub fn spawn_enemy(
 }
 
 pub fn set_dir_anim(st: &mut crate::anim::AnimState, character: &str, moving: bool, dir: Vec2) {
-    let four_dir = matches!(character, "skeleton" | "goblin" | "knight" | "mage" | "archer" | "rogue");
+    let four_dir = matches!(
+        character,
+        "skeleton"
+            | "goblin"
+            | "knight"
+            | "mage"
+            | "archer"
+            | "rogue"
+            | "elder"
+            | "villager"
+            | "guard"
+            | "merchant"
+    );
     let two_dir = matches!(character, "ghost" | "rat" | "wolf");
     let action = if moving {
         if four_dir {
@@ -266,12 +348,13 @@ pub fn enemy_ai(
     player_q: Query<&Transform, With<Player>>,
     mut q: Query<
         (
-            Entity,
             &mut Enemy,
             &mut Transform,
             &mut crate::anim::AnimState,
             &mut Knockback,
             Option<&Elite>,
+            &mut Sprite,
+            &mut Health,
         ),
         (
             Without<Dying>,
@@ -282,21 +365,27 @@ pub fn enemy_ai(
     mut sfx: EventWriter<SfxEvent>,
     mut dmg: EventWriter<DamagePlayerEvent>,
     mut shake: EventWriter<super::ShakeEvent>,
+    mut floor: ResMut<FloorState>,
+    stats: Res<RunStats>,
+    tex: Res<HazardTex>,
 ) {
     let Ok(player_tf) = player_q.single() else {
         return;
     };
     let pp = player_tf.translation.truncate();
     let dt = time.delta_secs().min(0.05);
-    for (_e, mut en, mut tf, mut st, mut kb, elite) in &mut q {
+    // from the third act on, the old foes get new tricks
+    let veteran = stats.floor >= 6;
+    for (mut en, mut tf, mut st, mut kb, elite, mut sprite, mut hp) in &mut q {
         let def = &ENEMY_DEFS[en.def];
-        let pos = tf.translation.truncate();
+        let mut pos = tf.translation.truncate();
         let to_player = pp - pos;
         let dist = to_player.length();
         // fast elites pursue relentlessly and act more often
         let aggressive = elite.is_some_and(|e| e.kind == EliteKind::Fast);
         let attack_rate = elite.map_or(1.0, |e| e.kind.attack_rate());
         en.hurt_t = (en.hurt_t - dt).max(0.0);
+        en.chill_cd = (en.chill_cd - dt).max(0.0);
         en.attack_t -= dt * attack_rate;
         if !en.active {
             set_dir_anim(&mut st, def.char, false, Vec2::X);
@@ -305,6 +394,9 @@ pub fn enemy_ai(
         if en.frozen_t > 0.0 {
             en.frozen_t -= dt;
             kb.0 = Vec2::ZERO;
+            if elite.is_none() {
+                sprite.color = Color::srgb(0.5, 0.75, 1.0);
+            }
             continue;
         }
         let dir = if dist > 0.001 {
@@ -312,11 +404,13 @@ pub fn enemy_ai(
         } else {
             Vec2::X
         };
+        let side = Vec2::new(-dir.y, dir.x);
         let mut wish = Vec2::ZERO;
         let mut moving = true;
+        let mut flash = false;
         match def.behavior {
-            Behavior::Chaser => wish = dir,
-            Behavior::Phaser => wish = dir,
+            Behavior::Chaser => wish = if veteran { dir * 1.12 } else { dir },
+            Behavior::Phaser | Behavior::Splitter => wish = dir,
             Behavior::Heavy => {
                 wish = dir;
                 if dist < 36.0 && en.attack_t <= 0.0 {
@@ -346,24 +440,29 @@ pub fn enemy_ai(
                 } else if dist < range * 0.55 {
                     wish = -dir;
                 } else {
-                    wish = Vec2::new(-dir.y, dir.x);
+                    wish = side;
                     moving = en.attack_t < interval * 0.5;
                 }
                 if en.attack_t <= 0.0 && dist < range * 1.6 {
                     en.attack_t = interval;
-                    projectiles::spawn_enemy_shot(
-                        &mut commands,
-                        &assets,
-                        "throwing_knife",
-                        "fly",
-                        pos + dir * 8.0,
-                        dir,
-                        150.0,
-                        2,
-                        1.6,
-                        Color::WHITE,
-                        0.8,
-                    );
+                    let base = dir.y.atan2(dir.x);
+                    let spread: &[f32] = if veteran { &[-0.28, 0.0, 0.28] } else { &[0.0] };
+                    for off in spread {
+                        let d = Vec2::from_angle(base + off);
+                        projectiles::spawn_enemy_shot(
+                            &mut commands,
+                            &assets,
+                            "throwing_knife",
+                            "fly",
+                            pos + d * 8.0,
+                            d,
+                            150.0,
+                            2,
+                            1.6,
+                            Color::WHITE,
+                            0.8,
+                        );
+                    }
                     sfx.write(SfxEvent::new("enemy_shoot"));
                 }
             }
@@ -391,8 +490,9 @@ pub fn enemy_ai(
             }
             Behavior::Radial { interval, count } => {
                 moving = false;
-                if en.attack_t <= 0.0 && dist < 180.0 {
+                if en.attack_t <= 0.0 && dist < 220.0 {
                     en.attack_t = interval;
+                    let count = if veteran { count + 4 } else { count };
                     let phase = rng.0.gen_range(0.0..std::f32::consts::TAU);
                     for i in 0..count {
                         let a = phase + i as f32 / count as f32 * std::f32::consts::TAU;
@@ -406,7 +506,7 @@ pub fn enemy_ai(
                             d,
                             90.0,
                             2,
-                            2.2,
+                            2.4,
                             Color::srgb(0.6, 1.0, 0.5),
                             0.7,
                         );
@@ -414,9 +514,218 @@ pub fn enemy_ai(
                     sfx.write(SfxEvent::new("enemy_shoot"));
                 }
             }
+            Behavior::Caster { interval } => {
+                if dist > 130.0 {
+                    wish = dir;
+                } else if dist < 70.0 {
+                    wish = -dir;
+                } else {
+                    moving = false;
+                }
+                if en.attack_t <= 0.0 && dist < 230.0 {
+                    en.attack_t = interval;
+                    spawn_hazard(
+                        &mut commands,
+                        &tex,
+                        pp,
+                        24.0,
+                        1.0,
+                        3,
+                        0.0,
+                        Color::srgb(1.0, 0.45, 0.2),
+                    );
+                    crate::anim::spawn_effect(
+                        &mut commands,
+                        &assets,
+                        "magic_burst",
+                        "burst",
+                        pos,
+                        1.2,
+                        Color::srgb(1.0, 0.5, 0.3),
+                    );
+                    sfx.write(SfxEvent::new("shoot_magic"));
+                }
+            }
+            Behavior::Blink { interval } => {
+                if en.windup_t > 0.0 {
+                    en.windup_t -= dt;
+                    moving = false;
+                    flash = true;
+                    if en.windup_t <= 0.0 {
+                        en.dash_t = 0.22;
+                        en.dash_dir = dir;
+                    }
+                } else if en.dash_t > 0.0 {
+                    en.dash_t -= dt;
+                    wish = en.dash_dir * 3.0;
+                } else {
+                    wish = dir * 0.7;
+                    // appear on the far side of the player, but never
+                    // outside the room (the doors are shut)
+                    let target = pp + dir * 34.0;
+                    let (x0, y0, x1, y1) =
+                        crate::game::dungeon::room_rect(&floor.layout.rooms[en.room]);
+                    let (tx, ty) = crate::game::dungeon::world_to_tile(target);
+                    let inside = tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1;
+                    if en.attack_t <= 0.0
+                        && dist < 180.0
+                        && inside
+                        && !grid.box_blocked(target.x, target.y, en.radius)
+                    {
+                        en.attack_t = interval;
+                        en.windup_t = 0.45;
+                        for (anim, at) in [("out", pos), ("in", target)] {
+                            crate::anim::spawn_effect(
+                                &mut commands,
+                                &assets,
+                                "teleport",
+                                anim,
+                                at,
+                                1.0,
+                                Color::srgb(0.8, 0.5, 1.0),
+                            );
+                        }
+                        pos = target;
+                        wish = Vec2::ZERO;
+                        moving = false;
+                    }
+                }
+            }
+            Behavior::Summoner { interval } => {
+                if dist > 150.0 {
+                    wish = dir;
+                } else if dist < 90.0 {
+                    wish = -dir;
+                } else {
+                    moving = false;
+                }
+                if en.attack_t <= 0.0 && en.charges > 0 {
+                    en.attack_t = interval;
+                    en.charges -= 1;
+                    for off in [-14.0, 14.0] {
+                        let mut at = pos + Vec2::new(off, -6.0);
+                        if grid.box_blocked(at.x, at.y, 5.0) {
+                            at = pos;
+                        }
+                        let rat = spawn_enemy(
+                            &mut commands,
+                            &assets,
+                            RAT,
+                            at,
+                            en.room,
+                            stats.floor,
+                            &mut rng.0,
+                            true,
+                        );
+                        commands.entity(rat).insert(NoLoot);
+                        floor.tracker.register(en.room);
+                        crate::anim::spawn_effect(
+                            &mut commands,
+                            &assets,
+                            "smoke_puff",
+                            "puff",
+                            at,
+                            1.0,
+                            Color::srgb(0.5, 1.0, 0.5),
+                        );
+                    }
+                    sfx.write(SfxEvent::new("shoot_magic"));
+                }
+            }
+            Behavior::Bomber => {
+                if en.windup_t > 0.0 {
+                    en.windup_t -= dt;
+                    moving = false;
+                    flash = true;
+                    if en.windup_t <= 0.0 {
+                        en.charges = 0;
+                        hp.cur = 0.0;
+                        spawn_hazard(
+                            &mut commands,
+                            &tex,
+                            pos,
+                            32.0,
+                            0.05,
+                            4,
+                            20.0,
+                            Color::srgb(1.0, 0.5, 0.2),
+                        );
+                    }
+                } else {
+                    wish = dir;
+                    if dist < 26.0 {
+                        en.windup_t = 0.55;
+                    }
+                }
+            }
+            Behavior::Sniper { interval } => {
+                if en.windup_t > 0.0 {
+                    let before = en.windup_t;
+                    en.windup_t -= dt;
+                    moving = false;
+                    flash = true;
+                    // the aim follows the player, then locks and shows a line
+                    if before > 0.35 {
+                        en.dash_dir = dir;
+                    }
+                    if before > 0.35 && en.windup_t <= 0.35 {
+                        let aim = en.dash_dir;
+                        let mid = pos + aim * 106.0;
+                        commands.spawn((
+                            Sprite::from_color(
+                                Color::srgba(1.0, 0.25, 0.2, 0.55),
+                                Vec2::new(200.0, 1.0),
+                            ),
+                            Transform::from_xyz(mid.x, mid.y, Z_PROJ)
+                                .with_rotation(Quat::from_rotation_z(aim.y.atan2(aim.x))),
+                            FxTtl(0.36),
+                            RunEntity,
+                            FloorEntity,
+                        ));
+                    }
+                    if en.windup_t <= 0.0 {
+                        let aim = en.dash_dir;
+                        projectiles::spawn_enemy_shot(
+                            &mut commands,
+                            &assets,
+                            "arrow",
+                            "fly_right",
+                            pos + aim * 8.0,
+                            aim,
+                            340.0,
+                            3,
+                            1.2,
+                            Color::srgb(1.0, 0.6, 0.6),
+                            0.9,
+                        );
+                        sfx.write(SfxEvent::new("shoot_rifle"));
+                    }
+                } else {
+                    if dist > 180.0 {
+                        wish = dir;
+                    } else if dist < 100.0 {
+                        wish = -dir;
+                    } else {
+                        wish = side * 0.5;
+                    }
+                    if en.attack_t <= 0.0 && dist < 250.0 {
+                        en.attack_t = interval;
+                        en.windup_t = 0.85;
+                    }
+                }
+            }
+            Behavior::Healer { .. } => {
+                if dist > 140.0 {
+                    wish = dir;
+                } else if dist < 90.0 {
+                    wish = -dir;
+                } else {
+                    moving = false;
+                }
+            }
         }
         // unstick: if we barely moved while trying, sidestep for a moment
-        if en.unstick_t > 0.0 {
+        if en.unstick_t > 0.0 && en.windup_t <= 0.0 {
             en.unstick_t -= dt;
             wish = en.unstick_dir;
         }
@@ -451,11 +760,69 @@ pub fn enemy_ai(
                 dir,
             );
         }
+        if elite.is_none() {
+            sprite.color = if flash && (en.windup_t * 16.0) as i32 % 2 == 0 {
+                Color::srgb(1.0, 0.2, 0.2)
+            } else {
+                Color::srgb(def.tint[0], def.tint[1], def.tint[2])
+            };
+        }
         if dist < en.radius + PLAYER_RADIUS + 1.0 {
             dmg.write(DamagePlayerEvent {
                 amount: en.contact,
                 source: pos,
             });
+        }
+    }
+}
+
+/// priests periodically heal the wounded around them
+pub fn healer_pulse(
+    mut commands: Commands,
+    assets: Res<GameAssets>,
+    mut q: Query<
+        (Entity, &mut Enemy, &Transform, &mut Health),
+        (Without<Dying>, Without<super::bosses::Boss>),
+    >,
+) {
+    let mut sources = vec![];
+    for (e, mut en, tf, _) in &mut q {
+        let Behavior::Healer { interval } = ENEMY_DEFS[en.def].behavior else {
+            continue;
+        };
+        if en.active && en.frozen_t <= 0.0 && en.attack_t <= 0.0 {
+            en.attack_t = interval;
+            sources.push((e, en.room, tf.translation.truncate()));
+        }
+    }
+    for (source, room, at) in sources {
+        crate::anim::spawn_effect(
+            &mut commands,
+            &assets,
+            "magic_aura",
+            "loop",
+            at,
+            2.0,
+            Color::srgb(1.0, 0.95, 0.5),
+        );
+        for (e, en, tf, mut hp) in &mut q {
+            let p = tf.translation.truncate();
+            if e == source || en.room != room || hp.cur <= 0.0 || hp.cur >= hp.max {
+                continue;
+            }
+            if (p - at).length() > 90.0 {
+                continue;
+            }
+            hp.cur = (hp.cur + hp.max * 0.25).min(hp.max);
+            crate::anim::spawn_effect(
+                &mut commands,
+                &assets,
+                "heal_sparkle",
+                "loop",
+                p,
+                1.0,
+                Color::WHITE,
+            );
         }
     }
 }
@@ -476,6 +843,7 @@ pub fn enemy_death(
             Option<&super::bosses::Boss>,
             Option<&Elite>,
             Option<&EliteVisual>,
+            Option<&NoLoot>,
         ),
         Without<Dying>,
     >,
@@ -484,9 +852,13 @@ pub fn enemy_death(
     mut sfx: EventWriter<SfxEvent>,
     mut explosions: EventWriter<ExplosionEvent>,
     mut dmg: EventWriter<DamagePlayerEvent>,
+    grid: Res<FloorGrid>,
+    mut floor: ResMut<FloorState>,
+    stats: Res<RunStats>,
+    tex: Res<HazardTex>,
 ) {
     let player_pos = player_q.single().ok().map(|t| t.translation.truncate());
-    for (e, hp, en, tf, mut st, boss, elite, vis) in &mut q {
+    for (e, hp, en, tf, mut st, boss, elite, vis, no_loot) in &mut q {
         if hp.cur > 0.0 {
             continue;
         }
@@ -494,8 +866,13 @@ pub fn enemy_death(
         commands.entity(e).insert(Dying);
         st.set("death");
         let def = &ENEMY_DEFS[en.def];
-        let coins = rng.0.gen_range(def.coins.0..=def.coins.1) as u32;
-        pickups::spawn_coins(&mut commands, &assets, pos, coins, &mut rng.0);
+        if boss.is_some() {
+            let coins = 15 + 5 * (stats.floor as u32 / 3);
+            pickups::spawn_coins(&mut commands, &assets, pos, coins, &mut rng.0);
+        } else if no_loot.is_none() {
+            let coins = rng.0.gen_range(def.coins.0..=def.coins.1) as u32;
+            pickups::spawn_coins(&mut commands, &assets, pos, coins, &mut rng.0);
+        }
         if let Some(el) = elite {
             elites::on_elite_death(
                 &mut commands,
@@ -509,6 +886,40 @@ pub fn enemy_death(
                 &mut explosions,
                 &mut dmg,
             );
+        }
+        match def.behavior {
+            Behavior::Splitter => {
+                for i in 0..3 {
+                    let mut at = pos + Vec2::from_angle(i as f32 * 2.1) * 9.0;
+                    if grid.box_blocked(at.x, at.y, 4.0) {
+                        at = pos;
+                    }
+                    let child = spawn_enemy(
+                        &mut commands,
+                        &assets,
+                        SLIMELING,
+                        at,
+                        en.room,
+                        stats.floor,
+                        &mut rng.0,
+                        true,
+                    );
+                    commands.entity(child).insert(NoLoot);
+                    floor.tracker.register(en.room);
+                }
+            }
+            // shot before it could go off: it still leaves a small blast
+            Behavior::Bomber if en.charges > 0 => spawn_hazard(
+                &mut commands,
+                &tex,
+                pos,
+                28.0,
+                0.55,
+                3,
+                14.0,
+                Color::srgb(1.0, 0.5, 0.2),
+            ),
+            _ => {}
         }
         debug!("{} погибает в комнате {}", def.name, en.room);
         died.write(EnemyDiedEvent { room: en.room, pos });
@@ -525,7 +936,12 @@ pub fn dying_cleanup(
     q: Query<(Entity, &crate::anim::AnimState, &Transform), With<Dying>>,
 ) {
     for (e, st, tf) in &q {
-        if st.done {
+        // humanoid sheets have no death frames: vanish right away
+        let has_death = assets
+            .chars
+            .get(&st.name)
+            .is_some_and(|c| c.anims.contains_key("death"));
+        if st.done || !has_death {
             crate::anim::spawn_effect(
                 &mut commands,
                 &assets,

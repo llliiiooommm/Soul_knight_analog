@@ -65,7 +65,7 @@ pub fn spawn_pause(mut commands: Commands, assets: Res<GameAssets>) {
     let controls = label(
         &mut commands,
         &assets,
-        "WASD — движение · ЛКМ — огонь · Space — рывок · E — взаимодействие · Q — смена оружия · M — карта",
+        "WASD — движение · ЛКМ — огонь · ПКМ/F — способность · Space — рывок · E — взаимодействие · Q — смена оружия · M — карта",
         13.0,
         Color::srgb(0.7, 0.68, 0.62),
     );

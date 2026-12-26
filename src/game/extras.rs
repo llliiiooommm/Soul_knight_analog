@@ -1,16 +1,17 @@
-//! Explosive powder barrels, the in-run merchant and bullet upgrade effects.
+//! Explosive powder barrels, the merchant, altars and bullet upgrade effects.
 
 use crate::assets::GameAssets;
 use crate::audio::SfxEvent;
 use crate::config::*;
+use crate::game::bosses::Boss;
 use crate::game::dungeon::{self, RoomKind};
 use crate::game::elites::{self, Elite};
 use crate::game::enemies::{Dying, Enemy, Health};
-use crate::game::floor::{FloorGrid, FloorState};
+use crate::game::floor::{is_boss_floor, FloorGrid, FloorState};
 use crate::game::pickups::{self, HudHint};
 use crate::game::player::{gun_sprite, Player};
 use crate::game::progression::RunStats;
-use crate::game::projectiles::{ExplosionEvent, HitEnemyEvent, Projectile};
+use crate::game::projectiles::{AbilityShot, ExplosionEvent, HitEnemyEvent, Projectile};
 use crate::game::weapons::WEAPONS;
 use crate::game::{DamagePlayerEvent, OfferUpgradeEvent, RunRng};
 use crate::states::{FloorEntity, RunEntity};
@@ -21,6 +22,8 @@ use rand::Rng;
 
 /// ids pushed into `opened_chests` so a bought item stays sold after "Continue"
 const STALL_ID: usize = 1000;
+const ALTAR_ID: usize = 2000;
+const ALTAR_COST: i32 = 3;
 
 #[derive(Component)]
 pub struct Barrel {
@@ -32,6 +35,11 @@ pub struct StallItem {
     pub slot: usize,
     pub price: u32,
     pub weapon: usize,
+}
+
+#[derive(Component)]
+pub struct Altar {
+    pub id: usize,
 }
 
 #[derive(Component)]
@@ -51,11 +59,13 @@ pub fn populate_floor(
     rng: &mut StdRng,
 ) {
     for room in &state.layout.rooms {
-        if room.kind != RoomKind::Combat || state.tracker.cleared.contains(&room.id) {
+        if !matches!(room.kind, RoomKind::Combat | RoomKind::Arena)
+            || state.tracker.cleared.contains(&room.id)
+        {
             continue;
         }
         let (x0, y0, x1, y1) = dungeon::room_rect(room);
-        for _ in 0..rng.gen_range(1..=3) {
+        for _ in 0..rng.gen_range(1..=2) {
             let tx = rng.gen_range(x0 + 1..x1);
             let ty = rng.gen_range(y0 + 1..y1);
             if grid.is_solid(tx, ty) {
@@ -79,7 +89,8 @@ pub fn populate_floor(
             ));
         }
     }
-    if stats.floor > 0 {
+    // the merchant only waits before a boss fight
+    if is_boss_floor(stats.floor) {
         spawn_stall(commands, assets, stats, start, rng);
     }
 }
@@ -104,9 +115,9 @@ fn spawn_stall(
     let floor = stats.floor as u32;
     let weapon = rng.gen_range(1..WEAPONS.len());
     let goods = [
-        (0usize, 12 + floor, -40.0),
-        (1, 25 + 2 * floor, 0.0),
-        (2, 40 + 3 * floor, 40.0),
+        (0usize, 20 + 2 * floor, -40.0),
+        (1, 45 + 3 * floor, 0.0),
+        (2, 80 + 6 * floor, 40.0),
     ];
     for (slot, price, x) in goods {
         if stats.opened_chests.contains(&(STALL_ID + slot)) {
@@ -218,6 +229,42 @@ pub fn stall_interact(
     sfx.write(SfxEvent::new("coin"));
 }
 
+/// trade health for an upgrade, once per altar
+pub fn altar_interact(
+    keys: Res<ButtonInput<KeyCode>>,
+    keymap: Res<KeyMap>,
+    mut stats: ResMut<RunStats>,
+    player_q: Query<&Transform, With<Player>>,
+    altars: Query<(&Altar, &Transform)>,
+    mut hint: ResMut<HudHint>,
+    mut sfx: EventWriter<SfxEvent>,
+    mut offer: EventWriter<OfferUpgradeEvent>,
+) {
+    let Ok(player) = player_q.single() else {
+        return;
+    };
+    let pp = player.translation.truncate();
+    for (altar, tf) in &altars {
+        if (tf.translation.truncate() - pp).length() > 26.0 {
+            continue;
+        }
+        let id = ALTAR_ID + altar.id;
+        if stats.opened_chests.contains(&id) {
+            hint.0 = "Алтарь молчит".to_string();
+        } else if stats.hp <= ALTAR_COST {
+            hint.0 = format!("Алтарь: нужно больше {ALTAR_COST} ХП");
+        } else {
+            hint.0 = format!("E — отдать {ALTAR_COST} ХП за усиление");
+            if keys.just_pressed(keymap.interact) {
+                stats.hp -= ALTAR_COST;
+                stats.opened_chests.push(id);
+                offer.write(OfferUpgradeEvent);
+                sfx.write(SfxEvent::new("hurt"));
+            }
+        }
+    }
+}
+
 fn segment_distance(p: Vec2, a: Vec2, b: Vec2) -> f32 {
     let ab = b - a;
     let t = ((p - a).dot(ab) / ab.length_squared().max(0.0001)).clamp(0.0, 1.0);
@@ -228,7 +275,8 @@ pub fn barrels(
     time: Res<Time>,
     stats: Res<RunStats>,
     mut commands: Commands,
-    proj_q: Query<(Entity, &Projectile, &Transform)>,
+    // ability knives do not set barrels off
+    proj_q: Query<(Entity, &Projectile, &Transform), Without<AbilityShot>>,
     mut barrel_q: Query<(Entity, &mut Barrel, &Transform)>,
     player_q: Query<&Transform, With<Player>>,
     mut explosions: EventWriter<ExplosionEvent>,
@@ -265,8 +313,8 @@ pub fn barrels(
         blasts.push(pos);
         explosions.write(ExplosionEvent {
             pos,
-            radius: 40.0,
-            damage: 30.0 * (1.0 + 0.15 * stats.floor as f32),
+            radius: 38.0,
+            damage: 22.0 * (1.0 + 0.1 * stats.floor as f32),
         });
         if player_q
             .single()
@@ -291,7 +339,7 @@ pub fn barrels(
     }
 }
 
-/// burn / freeze / chain lightning rolled on every hit, plus burn ticks
+/// burn / freeze / chain lightning rolled on weapon hits, plus burn ticks
 pub fn bullet_effects(
     time: Res<Time>,
     stats: Res<RunStats>,
@@ -307,39 +355,62 @@ pub fn bullet_effects(
             &mut Enemy,
             Option<&Elite>,
             Option<&mut Burn>,
+            Option<&Boss>,
         ),
         Without<Dying>,
     >,
 ) {
-    let events: Vec<(Entity, f32)> = hits.read().map(|h| (h.target, h.damage)).collect();
+    // fast and multi-shot weapons roll each hit with a smaller chance, so the
+    // number of effects per second stays about the same for every weapon
+    let def = &WEAPONS[stats.weapon()];
+    let rate = def.fire_rate * stats.fire_rate_mult() * def.pellets as f32;
+    let coef = (2.5 / rate).min(1.0);
+    let events: Vec<(Entity, f32)> = hits
+        .read()
+        .filter(|h| h.procs)
+        .map(|h| (h.target, h.damage))
+        .collect();
     for (target, damage) in events {
-        let Ok((_, tf, ..)) = q.get(target) else {
+        let Ok((_, tf, _, _, _, _, boss)) = q.get(target) else {
             continue;
         };
         let at = tf.translation.truncate();
-        if rng.0.gen_bool(stats.burn_chance() as f64) {
+        let is_boss = boss.is_some();
+        if rng.0.gen_bool((stats.burn_chance() * coef) as f64) {
             commands.entity(target).try_insert(Burn {
-                t: 3.0,
+                t: 2.5,
                 tick: 0.5,
                 damage: damage * 0.2,
             });
         }
-        if rng.0.gen_bool(stats.freeze_chance() as f64) {
-            if let Ok((_, _, _, mut en, _, _)) = q.get_mut(target) {
-                en.frozen_t = en.frozen_t.max(0.8);
+        if !is_boss && rng.0.gen_bool((stats.freeze_chance() * coef) as f64) {
+            if let Ok((_, _, _, mut en, _, _, _)) = q.get_mut(target) {
+                if en.chill_cd <= 0.0 {
+                    en.frozen_t = 0.9;
+                    en.chill_cd = 4.5;
+                    crate::anim::spawn_effect(
+                        &mut commands,
+                        &assets,
+                        "status_freeze",
+                        "loop",
+                        at,
+                        1.0,
+                        Color::WHITE,
+                    );
+                }
             }
         }
-        if rng.0.gen_bool(stats.chain_chance() as f64) {
+        if rng.0.gen_bool((stats.chain_chance() * coef) as f64) {
             let other = q
                 .iter()
-                .filter(|(e, t, _, en, _, _)| {
+                .filter(|(e, t, _, en, _, _, _)| {
                     *e != target && en.active && (t.translation.truncate() - at).length() < 60.0
                 })
                 .map(|(e, t, ..)| (e, t.translation.truncate()))
                 .next();
             if let Some((o, p)) = other {
-                if let Ok((_, _, mut hp, mut en, elite, _)) = q.get_mut(o) {
-                    hp.cur -= damage * 0.6 * elites::mitigation(elite).0;
+                if let Ok((_, _, mut hp, mut en, elite, _, _)) = q.get_mut(o) {
+                    hp.cur -= damage * 0.5 * elites::mitigation(elite).0;
                     en.hurt_t = 0.12;
                 }
                 crate::anim::spawn_effect(
@@ -355,7 +426,7 @@ pub fn bullet_effects(
         }
     }
     let dt = time.delta_secs().min(0.05);
-    for (e, tf, mut hp, _, elite, burn) in &mut q {
+    for (e, tf, mut hp, _, elite, burn, _) in &mut q {
         let Some(mut burn) = burn else {
             continue;
         };

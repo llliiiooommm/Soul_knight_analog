@@ -116,7 +116,7 @@ pub fn max_per_room(floor: u8) -> u8 {
 }
 
 pub fn reward_coins(floor: u8) -> u32 {
-    4 + floor as u32 / 2
+    2 + floor as u32 / 4
 }
 
 pub fn blast_damage(floor: u8) -> f32 {

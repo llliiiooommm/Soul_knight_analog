@@ -124,7 +124,13 @@ fn main() {
         .init_resource::<game::elite_fx::EliteFx>()
         .add_systems(
             Startup,
-            (assets::setup_assets, game::camera::camera_setup, auto_start).chain(),
+            (
+                assets::setup_assets,
+                game::hazards::setup_hazards,
+                game::camera::camera_setup,
+                auto_start,
+            )
+                .chain(),
         )
         // --- state screens ---
         .add_systems(
@@ -199,6 +205,15 @@ fn main() {
             OnExit(states::GameState::Achievements),
             states::despawn_with::<states::AchievementsRoot>,
         )
+        .add_systems(OnEnter(states::GameState::History), ui::history::spawn_history)
+        .add_systems(
+            OnExit(states::GameState::History),
+            states::despawn_with::<states::HistoryRoot>,
+        )
+        .add_systems(
+            Update,
+            ui::achievements::scroll_achievements.run_if(in_state(states::GameState::History)),
+        )
         // --- global systems ---
         .add_systems(
             Update,
@@ -212,6 +227,7 @@ fn main() {
                 ui::toast::spawn_toasts,
                 ui::toast::update_toasts,
                 run::check_achievements,
+                auto_pause,
                 esc_and_confirm,
                 screenshot_key,
                 dev_quit,
@@ -226,9 +242,16 @@ fn main() {
                     game::player::gun_follow,
                     game::heroes::hero_ability,
                     game::enemies::enemy_ai,
+                    game::enemies::healer_pulse,
                     game::bosses::boss_ai,
                     game::heroes::pet_ai,
+                    game::heroes::melee_step,
+                    game::heroes::reflect_shots,
                     game::extras::barrels,
+                    game::hazards::hazard_step,
+                )
+                    .chain(),
+                (
                     game::projectiles::projectile_step,
                     game::projectiles::apply_combat,
                     game::extras::bullet_effects,
@@ -238,7 +261,8 @@ fn main() {
                     game::floor::room_logic,
                     game::floor::door_visuals,
                     game::floor::spike_traps,
-                ),
+                )
+                    .chain(),
                 (
                     game::floor::tile_anims,
                     game::pickups::coin_magnet,
@@ -246,6 +270,7 @@ fn main() {
                     game::pickups::weapon_bob,
                     game::pickups::interact,
                     game::extras::stall_interact,
+                    game::extras::altar_interact,
                     game::camera::follow_camera,
                     game::camera::apply_shake,
                     run::on_enemy_died,
@@ -257,7 +282,8 @@ fn main() {
                     ui::hud::build_minimap,
                     ui::hud::update_minimap,
                     game::heroes::ability_hud,
-                ),
+                )
+                    .chain(),
                 (
                     game::elite_fx::elite_attach_visuals,
                     game::elite_fx::elite_regen,
@@ -296,6 +322,24 @@ fn unpause_time(mut time: ResMut<Time<Virtual>>) {
     time.unpause();
 }
 
+/// pause when the player clicks outside the game window
+fn auto_pause(
+    dev: Res<DevMode>,
+    mut focus: EventReader<bevy::window::WindowFocused>,
+    state: Res<State<states::GameState>>,
+    mut next: ResMut<NextState<states::GameState>>,
+) {
+    let lost = focus.read().filter(|f| !f.focused).count() > 0;
+    // never override a transition that is already pending (upgrade, results)
+    if lost
+        && !dev.auto
+        && *state.get() == states::GameState::Playing
+        && matches!(*next, NextState::Unchanged)
+    {
+        next.set(states::GameState::Paused);
+    }
+}
+
 fn auto_start(
     dev: Res<DevMode>,
     mut request: ResMut<run::RunRequest>,
@@ -324,7 +368,7 @@ fn esc_and_confirm(
             Playing => next.set(Paused),
             Paused => next.set(Playing),
             Settings => next.set(settings_return.0),
-            Shop | Achievements => next.set(Menu),
+            Shop | Achievements | History => next.set(Menu),
             _ => {}
         }
     }
