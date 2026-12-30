@@ -1,0 +1,662 @@
+{
+ "effects": [
+  {
+   "name": "fire_bolt",
+   "title": "Fire Bolt",
+   "kind": "loop",
+   "frames": 12,
+   "fps": 15,
+   "colours": [
+    "fire",
+    "blue",
+    "green",
+    "violet",
+    "pink"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "frost_shard",
+   "title": "Frost Shard",
+   "kind": "loop",
+   "frames": 12,
+   "fps": 14,
+   "colours": [
+    "ice",
+    "blue",
+    "violet",
+    "green"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "lightning_arc",
+   "title": "Lightning Arc",
+   "kind": "loop",
+   "frames": 12,
+   "fps": 16,
+   "colours": [
+    "blue",
+    "gold",
+    "violet",
+    "green"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "magic_trail",
+   "title": "Magic Trail",
+   "kind": "loop",
+   "frames": 12,
+   "fps": 14,
+   "colours": [
+    "violet",
+    "blue",
+    "gold",
+    "green",
+    "pink"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "arcane_orb",
+   "title": "Arcane Orb",
+   "kind": "loop",
+   "frames": 16,
+   "fps": 14,
+   "colours": [
+    "violet",
+    "blue",
+    "fire",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "charge_up",
+   "title": "Charge Up",
+   "kind": "loop",
+   "frames": 16,
+   "fps": 16,
+   "colours": [
+    "gold",
+    "blue",
+    "violet",
+    "fire",
+    "green"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "shield_bubble",
+   "title": "Shield Bubble",
+   "kind": "loop",
+   "frames": 16,
+   "fps": 12,
+   "colours": [
+    "blue",
+    "gold",
+    "violet",
+    "green",
+    "pink"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "buff_aura",
+   "title": "Buff Aura",
+   "kind": "loop",
+   "frames": 16,
+   "fps": 14,
+   "colours": [
+    "gold",
+    "green",
+    "blue",
+    "fire",
+    "pink"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "debuff",
+   "title": "Debuff",
+   "kind": "loop",
+   "frames": 16,
+   "fps": 12,
+   "colours": [
+    "violet",
+    "poison",
+    "shadow",
+    "fire"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "poison_cloud",
+   "title": "Poison Cloud",
+   "kind": "loop",
+   "frames": 16,
+   "fps": 12,
+   "colours": [
+    "poison",
+    "green",
+    "violet",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "summon_circle",
+   "title": "Summon Circle",
+   "kind": "loop",
+   "frames": 24,
+   "fps": 14,
+   "colours": [
+    "violet",
+    "gold",
+    "blue",
+    "fire",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "fire_impact",
+   "title": "Fire Impact",
+   "kind": "once",
+   "frames": 14,
+   "fps": 18,
+   "colours": [
+    "fire",
+    "blue",
+    "green",
+    "violet",
+    "pink"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "frost_impact",
+   "title": "Frost Impact",
+   "kind": "once",
+   "frames": 14,
+   "fps": 18,
+   "colours": [
+    "ice",
+    "blue",
+    "violet",
+    "green"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "elemental_hit",
+   "title": "Elemental Hit",
+   "kind": "once",
+   "frames": 13,
+   "fps": 20,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "blue",
+    "green",
+    "violet",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "mana_burst",
+   "title": "Mana Burst",
+   "kind": "once",
+   "frames": 20,
+   "fps": 18,
+   "colours": [
+    "violet",
+    "blue",
+    "gold",
+    "green",
+    "pink"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "lightning_strike",
+   "title": "Lightning Strike",
+   "kind": "once",
+   "frames": 14,
+   "fps": 16,
+   "colours": [
+    "blue",
+    "gold",
+    "violet"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "heal_sparkle",
+   "title": "Heal",
+   "kind": "once",
+   "frames": 18,
+   "fps": 14,
+   "colours": [
+    "green",
+    "gold",
+    "blue",
+    "pink"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "teleport",
+   "title": "Teleport",
+   "kind": "once",
+   "frames": 18,
+   "fps": 16,
+   "colours": [
+    "violet",
+    "blue",
+    "gold",
+    "green"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "holy_beam",
+   "title": "Light Beam",
+   "kind": "once",
+   "frames": 16,
+   "fps": 16,
+   "colours": [
+    "gold",
+    "blue",
+    "violet",
+    "pink"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "shadow_tendril",
+   "title": "Shadow Tendrils",
+   "kind": "once",
+   "frames": 18,
+   "fps": 14,
+   "colours": [
+    "shadow",
+    "violet",
+    "poison",
+    "fire"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "wind_slash",
+   "title": "Wind Slash",
+   "kind": "once",
+   "frames": 12,
+   "fps": 20,
+   "colours": [
+    "green",
+    "ice",
+    "gold",
+    "violet"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "earth_spike",
+   "title": "Earth Spikes",
+   "kind": "once",
+   "frames": 18,
+   "fps": 16,
+   "colours": [
+    "earth",
+    "ice",
+    "fire",
+    "poison"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "ground"
+  },
+  {
+   "name": "slash_hit",
+   "title": "Slash Hit",
+   "kind": "once",
+   "frames": 12,
+   "fps": 20,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "violet",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "cross_slash",
+   "title": "Cross Slash",
+   "kind": "once",
+   "frames": 16,
+   "fps": 20,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "violet",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "pierce_hit",
+   "title": "Pierce Hit",
+   "kind": "once",
+   "frames": 12,
+   "fps": 20,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "violet",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "crush_hit",
+   "title": "Crush Hit",
+   "kind": "once",
+   "frames": 15,
+   "fps": 18,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "violet",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "bullet_hit",
+   "title": "Bullet Hit",
+   "kind": "once",
+   "frames": 12,
+   "fps": 20,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "violet",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "critical_hit",
+   "title": "Critical Hit",
+   "kind": "once",
+   "frames": 18,
+   "fps": 20,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "violet",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "block_spark",
+   "title": "Block Spark",
+   "kind": "once",
+   "frames": 14,
+   "fps": 18,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "violet",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  },
+  {
+   "name": "arcane_hit",
+   "title": "Arcane Hit",
+   "kind": "once",
+   "frames": 16,
+   "fps": 18,
+   "colours": [
+    "gold",
+    "fire",
+    "ice",
+    "violet",
+    "green",
+    "shadow"
+   ],
+   "sizes": [
+    32,
+    48,
+    64,
+    96
+   ],
+   "layers": [],
+   "pivot": "center"
+  }
+ ]
+}

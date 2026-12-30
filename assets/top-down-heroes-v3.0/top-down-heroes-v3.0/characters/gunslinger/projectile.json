@@ -1,0 +1,1 @@
+{"image": "projectile.png", "kind": "shot", "frame_width": 32, "frame_height": 32, "frames": 4, "fps": 15, "loop": true, "faces": "right", "pivot": [16, 16]}

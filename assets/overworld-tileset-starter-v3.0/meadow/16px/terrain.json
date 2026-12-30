@@ -1,0 +1,1454 @@
+{
+ "tile_size": 16,
+ "columns": 16,
+ "tiles": [
+  {
+   "row": 0,
+   "col": 0,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "water",
+    "water",
+    "water",
+    "water"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     0,
+     16,
+     32,
+     48,
+     64,
+     80,
+     96,
+     112,
+     128,
+     144,
+     160,
+     176,
+     192,
+     208,
+     224,
+     240
+    ]
+   },
+   "id": 0
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "grass",
+    "water",
+    "water",
+    "water"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     1,
+     17,
+     33,
+     49,
+     65,
+     81,
+     97,
+     113,
+     129,
+     145,
+     161,
+     177,
+     193,
+     209,
+     225,
+     241
+    ]
+   },
+   "id": 1
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "water",
+    "grass",
+    "water",
+    "water"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     2,
+     18,
+     34,
+     50,
+     66,
+     82,
+     98,
+     114,
+     130,
+     146,
+     162,
+     178,
+     194,
+     210,
+     226,
+     242
+    ]
+   },
+   "id": 2
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "water",
+    "water"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     3,
+     19,
+     35,
+     51,
+     67,
+     83,
+     99,
+     115,
+     131,
+     147,
+     163,
+     179,
+     195,
+     211,
+     227,
+     243
+    ]
+   },
+   "id": 3
+  },
+  {
+   "row": 0,
+   "col": 4,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "water",
+    "water",
+    "grass",
+    "water"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     4,
+     20,
+     36,
+     52,
+     68,
+     84,
+     100,
+     116,
+     132,
+     148,
+     164,
+     180,
+     196,
+     212,
+     228,
+     244
+    ]
+   },
+   "id": 4
+  },
+  {
+   "row": 0,
+   "col": 5,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "grass",
+    "water",
+    "grass",
+    "water"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     5,
+     21,
+     37,
+     53,
+     69,
+     85,
+     101,
+     117,
+     133,
+     149,
+     165,
+     181,
+     197,
+     213,
+     229,
+     245
+    ]
+   },
+   "id": 5
+  },
+  {
+   "row": 0,
+   "col": 6,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "water",
+    "grass",
+    "grass",
+    "water"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     6,
+     22,
+     38,
+     54,
+     70,
+     86,
+     102,
+     118,
+     134,
+     150,
+     166,
+     182,
+     198,
+     214,
+     230,
+     246
+    ]
+   },
+   "id": 6
+  },
+  {
+   "row": 0,
+   "col": 7,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "water"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     7,
+     23,
+     39,
+     55,
+     71,
+     87,
+     103,
+     119,
+     135,
+     151,
+     167,
+     183,
+     199,
+     215,
+     231,
+     247
+    ]
+   },
+   "id": 7
+  },
+  {
+   "row": 0,
+   "col": 8,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "water",
+    "water",
+    "water",
+    "grass"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     8,
+     24,
+     40,
+     56,
+     72,
+     88,
+     104,
+     120,
+     136,
+     152,
+     168,
+     184,
+     200,
+     216,
+     232,
+     248
+    ]
+   },
+   "id": 8
+  },
+  {
+   "row": 0,
+   "col": 9,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "grass",
+    "water",
+    "water",
+    "grass"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     9,
+     25,
+     41,
+     57,
+     73,
+     89,
+     105,
+     121,
+     137,
+     153,
+     169,
+     185,
+     201,
+     217,
+     233,
+     249
+    ]
+   },
+   "id": 9
+  },
+  {
+   "row": 0,
+   "col": 10,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "water",
+    "grass",
+    "water",
+    "grass"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     10,
+     26,
+     42,
+     58,
+     74,
+     90,
+     106,
+     122,
+     138,
+     154,
+     170,
+     186,
+     202,
+     218,
+     234,
+     250
+    ]
+   },
+   "id": 10
+  },
+  {
+   "row": 0,
+   "col": 11,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "water",
+    "grass"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     11,
+     27,
+     43,
+     59,
+     75,
+     91,
+     107,
+     123,
+     139,
+     155,
+     171,
+     187,
+     203,
+     219,
+     235,
+     251
+    ]
+   },
+   "id": 11
+  },
+  {
+   "row": 0,
+   "col": 12,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "water",
+    "water",
+    "grass",
+    "grass"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     12,
+     28,
+     44,
+     60,
+     76,
+     92,
+     108,
+     124,
+     140,
+     156,
+     172,
+     188,
+     204,
+     220,
+     236,
+     252
+    ]
+   },
+   "id": 12
+  },
+  {
+   "row": 0,
+   "col": 13,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "grass",
+    "water",
+    "grass",
+    "grass"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     13,
+     29,
+     45,
+     61,
+     77,
+     93,
+     109,
+     125,
+     141,
+     157,
+     173,
+     189,
+     205,
+     221,
+     237,
+     253
+    ]
+   },
+   "id": 13
+  },
+  {
+   "row": 0,
+   "col": 14,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "water",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     14,
+     30,
+     46,
+     62,
+     78,
+     94,
+     110,
+     126,
+     142,
+     158,
+     174,
+     190,
+     206,
+     222,
+     238,
+     254
+    ]
+   },
+   "id": 14
+  },
+  {
+   "row": 0,
+   "col": 15,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "water"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "anim": {
+    "ms": 130,
+    "ids": [
+     15,
+     31,
+     47,
+     63,
+     79,
+     95,
+     111,
+     127,
+     143,
+     159,
+     175,
+     191,
+     207,
+     223,
+     239,
+     255
+    ]
+   },
+   "id": 15
+  },
+  {
+   "row": 16,
+   "col": 0,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "stone",
+    "stone",
+    "stone",
+    "stone"
+   ],
+   "id": 256
+  },
+  {
+   "row": 16,
+   "col": 1,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "grass",
+    "stone",
+    "stone",
+    "stone"
+   ],
+   "id": 257
+  },
+  {
+   "row": 16,
+   "col": 2,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "stone",
+    "grass",
+    "stone",
+    "stone"
+   ],
+   "id": 258
+  },
+  {
+   "row": 16,
+   "col": 3,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "stone",
+    "stone"
+   ],
+   "id": 259
+  },
+  {
+   "row": 16,
+   "col": 4,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "stone",
+    "stone",
+    "grass",
+    "stone"
+   ],
+   "id": 260
+  },
+  {
+   "row": 16,
+   "col": 5,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "grass",
+    "stone",
+    "grass",
+    "stone"
+   ],
+   "id": 261
+  },
+  {
+   "row": 16,
+   "col": 6,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "stone",
+    "grass",
+    "grass",
+    "stone"
+   ],
+   "id": 262
+  },
+  {
+   "row": 16,
+   "col": 7,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "stone"
+   ],
+   "id": 263
+  },
+  {
+   "row": 16,
+   "col": 8,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "stone",
+    "stone",
+    "stone",
+    "grass"
+   ],
+   "id": 264
+  },
+  {
+   "row": 16,
+   "col": 9,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "grass",
+    "stone",
+    "stone",
+    "grass"
+   ],
+   "id": 265
+  },
+  {
+   "row": 16,
+   "col": 10,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "stone",
+    "grass",
+    "stone",
+    "grass"
+   ],
+   "id": 266
+  },
+  {
+   "row": 16,
+   "col": 11,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "stone",
+    "grass"
+   ],
+   "id": 267
+  },
+  {
+   "row": 16,
+   "col": 12,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "stone",
+    "stone",
+    "grass",
+    "grass"
+   ],
+   "id": 268
+  },
+  {
+   "row": 16,
+   "col": 13,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "grass",
+    "stone",
+    "grass",
+    "grass"
+   ],
+   "id": 269
+  },
+  {
+   "row": 16,
+   "col": 14,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "stone",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "id": 270
+  },
+  {
+   "row": 16,
+   "col": 15,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "stone"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "id": 271
+  },
+  {
+   "row": 17,
+   "col": 0,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "dirt",
+    "dirt",
+    "dirt",
+    "dirt"
+   ],
+   "id": 272
+  },
+  {
+   "row": 17,
+   "col": 1,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "grass",
+    "dirt",
+    "dirt",
+    "dirt"
+   ],
+   "id": 273
+  },
+  {
+   "row": 17,
+   "col": 2,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "dirt",
+    "grass",
+    "dirt",
+    "dirt"
+   ],
+   "id": 274
+  },
+  {
+   "row": 17,
+   "col": 3,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "dirt",
+    "dirt"
+   ],
+   "id": 275
+  },
+  {
+   "row": 17,
+   "col": 4,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "dirt",
+    "dirt",
+    "grass",
+    "dirt"
+   ],
+   "id": 276
+  },
+  {
+   "row": 17,
+   "col": 5,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "grass",
+    "dirt",
+    "grass",
+    "dirt"
+   ],
+   "id": 277
+  },
+  {
+   "row": 17,
+   "col": 6,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "dirt",
+    "grass",
+    "grass",
+    "dirt"
+   ],
+   "id": 278
+  },
+  {
+   "row": 17,
+   "col": 7,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "dirt"
+   ],
+   "id": 279
+  },
+  {
+   "row": 17,
+   "col": 8,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "dirt",
+    "dirt",
+    "dirt",
+    "grass"
+   ],
+   "id": 280
+  },
+  {
+   "row": 17,
+   "col": 9,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "grass",
+    "dirt",
+    "dirt",
+    "grass"
+   ],
+   "id": 281
+  },
+  {
+   "row": 17,
+   "col": 10,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "dirt",
+    "grass",
+    "dirt",
+    "grass"
+   ],
+   "id": 282
+  },
+  {
+   "row": 17,
+   "col": 11,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "dirt",
+    "grass"
+   ],
+   "id": 283
+  },
+  {
+   "row": 17,
+   "col": 12,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "dirt",
+    "dirt",
+    "grass",
+    "grass"
+   ],
+   "id": 284
+  },
+  {
+   "row": 17,
+   "col": 13,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "grass",
+    "dirt",
+    "grass",
+    "grass"
+   ],
+   "id": 285
+  },
+  {
+   "row": 17,
+   "col": 14,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "dirt",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "id": 286
+  },
+  {
+   "row": 17,
+   "col": 15,
+   "kind": "corner",
+   "pair": [
+    "grass",
+    "dirt"
+   ],
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "id": 287
+  },
+  {
+   "row": 18,
+   "col": 0,
+   "kind": "fill",
+   "corners": [
+    "water",
+    "water",
+    "water",
+    "water"
+   ],
+   "variant": 0,
+   "anim": {
+    "ms": 130,
+    "ids": [
+     288,
+     304,
+     320,
+     336,
+     352,
+     368,
+     384,
+     400,
+     416,
+     432,
+     448,
+     464,
+     480,
+     496,
+     512,
+     528
+    ]
+   },
+   "id": 288
+  },
+  {
+   "row": 18,
+   "col": 1,
+   "kind": "fill",
+   "corners": [
+    "water",
+    "water",
+    "water",
+    "water"
+   ],
+   "variant": 1,
+   "anim": {
+    "ms": 130,
+    "ids": [
+     289,
+     305,
+     321,
+     337,
+     353,
+     369,
+     385,
+     401,
+     417,
+     433,
+     449,
+     465,
+     481,
+     497,
+     513,
+     529
+    ]
+   },
+   "id": 289
+  },
+  {
+   "row": 18,
+   "col": 2,
+   "kind": "fill",
+   "corners": [
+    "water",
+    "water",
+    "water",
+    "water"
+   ],
+   "variant": 2,
+   "anim": {
+    "ms": 130,
+    "ids": [
+     290,
+     306,
+     322,
+     338,
+     354,
+     370,
+     386,
+     402,
+     418,
+     434,
+     450,
+     466,
+     482,
+     498,
+     514,
+     530
+    ]
+   },
+   "id": 290
+  },
+  {
+   "row": 18,
+   "col": 3,
+   "kind": "fill",
+   "corners": [
+    "water",
+    "water",
+    "water",
+    "water"
+   ],
+   "variant": 3,
+   "anim": {
+    "ms": 130,
+    "ids": [
+     291,
+     307,
+     323,
+     339,
+     355,
+     371,
+     387,
+     403,
+     419,
+     435,
+     451,
+     467,
+     483,
+     499,
+     515,
+     531
+    ]
+   },
+   "id": 291
+  },
+  {
+   "row": 34,
+   "col": 0,
+   "kind": "fill",
+   "corners": [
+    "stone",
+    "stone",
+    "stone",
+    "stone"
+   ],
+   "variant": 0,
+   "id": 544
+  },
+  {
+   "row": 34,
+   "col": 1,
+   "kind": "fill",
+   "corners": [
+    "stone",
+    "stone",
+    "stone",
+    "stone"
+   ],
+   "variant": 1,
+   "id": 545
+  },
+  {
+   "row": 34,
+   "col": 2,
+   "kind": "fill",
+   "corners": [
+    "stone",
+    "stone",
+    "stone",
+    "stone"
+   ],
+   "variant": 2,
+   "id": 546
+  },
+  {
+   "row": 34,
+   "col": 3,
+   "kind": "fill",
+   "corners": [
+    "stone",
+    "stone",
+    "stone",
+    "stone"
+   ],
+   "variant": 3,
+   "id": 547
+  },
+  {
+   "row": 35,
+   "col": 0,
+   "kind": "fill",
+   "corners": [
+    "dirt",
+    "dirt",
+    "dirt",
+    "dirt"
+   ],
+   "variant": 0,
+   "id": 560
+  },
+  {
+   "row": 35,
+   "col": 1,
+   "kind": "fill",
+   "corners": [
+    "dirt",
+    "dirt",
+    "dirt",
+    "dirt"
+   ],
+   "variant": 1,
+   "id": 561
+  },
+  {
+   "row": 35,
+   "col": 2,
+   "kind": "fill",
+   "corners": [
+    "dirt",
+    "dirt",
+    "dirt",
+    "dirt"
+   ],
+   "variant": 2,
+   "id": 562
+  },
+  {
+   "row": 35,
+   "col": 3,
+   "kind": "fill",
+   "corners": [
+    "dirt",
+    "dirt",
+    "dirt",
+    "dirt"
+   ],
+   "variant": 3,
+   "id": 563
+  },
+  {
+   "row": 36,
+   "col": 0,
+   "kind": "fill",
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "variant": 0,
+   "id": 576
+  },
+  {
+   "row": 36,
+   "col": 1,
+   "kind": "fill",
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "variant": 1,
+   "id": 577
+  },
+  {
+   "row": 36,
+   "col": 2,
+   "kind": "fill",
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "variant": 2,
+   "id": 578
+  },
+  {
+   "row": 36,
+   "col": 3,
+   "kind": "fill",
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "variant": 3,
+   "id": 579
+  },
+  {
+   "row": 36,
+   "col": 4,
+   "kind": "fill",
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "variant": 4,
+   "id": 580
+  },
+  {
+   "row": 36,
+   "col": 5,
+   "kind": "fill",
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "variant": 5,
+   "id": 581
+  },
+  {
+   "row": 36,
+   "col": 6,
+   "kind": "fill",
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "variant": 6,
+   "id": 582
+  },
+  {
+   "row": 36,
+   "col": 7,
+   "kind": "fill",
+   "corners": [
+    "grass",
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "variant": 7,
+   "id": 583
+  }
+ ]
+}

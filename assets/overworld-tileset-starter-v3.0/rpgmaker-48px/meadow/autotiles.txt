@@ -1,0 +1,10 @@
+Pixelwright Overworld A2, meadow (RPG Maker MV/MZ, 48 px)
+Copy the PNG to img/tilesets and set it as A2 in Database > Tilesets.
+Water here is still; animated water ships in the Tiled and Godot sets.
+
+ 1  row 1 col 1  dirt in grass
+ 2  row 1 col 2  water in grass
+ 3  row 1 col 3  stone in grass
+ 4  row 1 col 4  grass in dirt
+ 5  row 1 col 5  grass in water
+ 6  row 1 col 6  grass in stone

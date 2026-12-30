@@ -1,0 +1,461 @@
+{
+ "tree": {
+  "file": "tree.png",
+  "w": 48,
+  "h": 56,
+  "ground": [
+   24,
+   49
+  ],
+  "strip": "strips/tree_strip.png",
+  "frames": [
+   "frames/tree/tree_0.png",
+   "frames/tree/tree_1.png",
+   "frames/tree/tree_2.png",
+   "frames/tree/tree_3.png",
+   "frames/tree/tree_4.png",
+   "frames/tree/tree_5.png",
+   "frames/tree/tree_6.png",
+   "frames/tree/tree_7.png"
+  ],
+  "ms": 180
+ },
+ "birch": {
+  "file": "birch.png",
+  "w": 40,
+  "h": 64,
+  "ground": [
+   20,
+   57
+  ],
+  "strip": "strips/birch_strip.png",
+  "frames": [
+   "frames/birch/birch_0.png",
+   "frames/birch/birch_1.png",
+   "frames/birch/birch_2.png",
+   "frames/birch/birch_3.png",
+   "frames/birch/birch_4.png",
+   "frames/birch/birch_5.png",
+   "frames/birch/birch_6.png",
+   "frames/birch/birch_7.png"
+  ],
+  "ms": 180
+ },
+ "pine": {
+  "file": "pine.png",
+  "w": 32,
+  "h": 56,
+  "ground": [
+   16,
+   49
+  ],
+  "strip": "strips/pine_strip.png",
+  "frames": [
+   "frames/pine/pine_0.png",
+   "frames/pine/pine_1.png",
+   "frames/pine/pine_2.png",
+   "frames/pine/pine_3.png",
+   "frames/pine/pine_4.png",
+   "frames/pine/pine_5.png",
+   "frames/pine/pine_6.png",
+   "frames/pine/pine_7.png"
+  ],
+  "ms": 180
+ },
+ "young_tree": {
+  "file": "young_tree.png",
+  "w": 32,
+  "h": 40,
+  "ground": [
+   16,
+   34
+  ],
+  "strip": "strips/young_tree_strip.png",
+  "frames": [
+   "frames/young_tree/young_tree_0.png",
+   "frames/young_tree/young_tree_1.png",
+   "frames/young_tree/young_tree_2.png",
+   "frames/young_tree/young_tree_3.png",
+   "frames/young_tree/young_tree_4.png",
+   "frames/young_tree/young_tree_5.png",
+   "frames/young_tree/young_tree_6.png",
+   "frames/young_tree/young_tree_7.png"
+  ],
+  "ms": 180
+ },
+ "bush": {
+  "file": "bush.png",
+  "w": 24,
+  "h": 24,
+  "ground": [
+   12,
+   18
+  ],
+  "strip": "strips/bush_strip.png",
+  "frames": [
+   "frames/bush/bush_0.png",
+   "frames/bush/bush_1.png",
+   "frames/bush/bush_2.png",
+   "frames/bush/bush_3.png",
+   "frames/bush/bush_4.png",
+   "frames/bush/bush_5.png",
+   "frames/bush/bush_6.png",
+   "frames/bush/bush_7.png"
+  ],
+  "ms": 180
+ },
+ "rock": {
+  "file": "rock.png",
+  "w": 24,
+  "h": 24,
+  "ground": [
+   12,
+   18
+  ]
+ },
+ "pebbles": {
+  "file": "pebbles.png",
+  "w": 16,
+  "h": 16,
+  "ground": [
+   8,
+   10
+  ]
+ },
+ "stump": {
+  "file": "stump.png",
+  "w": 24,
+  "h": 24,
+  "ground": [
+   12,
+   17
+  ]
+ },
+ "barrel": {
+  "file": "barrel.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   18
+  ]
+ },
+ "crate": {
+  "file": "crate.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   18
+  ]
+ },
+ "sign": {
+  "file": "sign.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   20
+  ]
+ },
+ "campfire": {
+  "file": "campfire.png",
+  "w": 24,
+  "h": 24,
+  "ground": [
+   12,
+   17
+  ],
+  "strip": "strips/campfire_strip.png",
+  "frames": [
+   "frames/campfire/campfire_0.png",
+   "frames/campfire/campfire_1.png",
+   "frames/campfire/campfire_2.png",
+   "frames/campfire/campfire_3.png",
+   "frames/campfire/campfire_4.png",
+   "frames/campfire/campfire_5.png",
+   "frames/campfire/campfire_6.png",
+   "frames/campfire/campfire_7.png"
+  ],
+  "ms": 90
+ },
+ "cottage": {
+  "file": "cottage.png",
+  "w": 64,
+  "h": 96,
+  "ground": [
+   32,
+   83
+  ]
+ },
+ "tall_grass": {
+  "file": "tall_grass.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   22
+  ],
+  "strip": "strips/tall_grass_strip.png",
+  "frames": [
+   "frames/tall_grass/tall_grass_0.png",
+   "frames/tall_grass/tall_grass_1.png",
+   "frames/tall_grass/tall_grass_2.png",
+   "frames/tall_grass/tall_grass_3.png",
+   "frames/tall_grass/tall_grass_4.png",
+   "frames/tall_grass/tall_grass_5.png",
+   "frames/tall_grass/tall_grass_6.png",
+   "frames/tall_grass/tall_grass_7.png"
+  ],
+  "ms": 180
+ },
+ "tuft": {
+  "file": "tuft.png",
+  "w": 16,
+  "h": 16,
+  "ground": [
+   8,
+   14
+  ],
+  "strip": "strips/tuft_strip.png",
+  "frames": [
+   "frames/tuft/tuft_0.png",
+   "frames/tuft/tuft_1.png",
+   "frames/tuft/tuft_2.png",
+   "frames/tuft/tuft_3.png",
+   "frames/tuft/tuft_4.png",
+   "frames/tuft/tuft_5.png",
+   "frames/tuft/tuft_6.png",
+   "frames/tuft/tuft_7.png"
+  ],
+  "ms": 180
+ },
+ "flowers_red": {
+  "file": "flowers_red.png",
+  "w": 16,
+  "h": 16,
+  "ground": [
+   8,
+   14
+  ],
+  "strip": "strips/flowers_red_strip.png",
+  "frames": [
+   "frames/flowers_red/flowers_red_0.png",
+   "frames/flowers_red/flowers_red_1.png",
+   "frames/flowers_red/flowers_red_2.png",
+   "frames/flowers_red/flowers_red_3.png",
+   "frames/flowers_red/flowers_red_4.png",
+   "frames/flowers_red/flowers_red_5.png",
+   "frames/flowers_red/flowers_red_6.png",
+   "frames/flowers_red/flowers_red_7.png"
+  ],
+  "ms": 180
+ },
+ "flowers_yellow": {
+  "file": "flowers_yellow.png",
+  "w": 16,
+  "h": 16,
+  "ground": [
+   8,
+   14
+  ],
+  "strip": "strips/flowers_yellow_strip.png",
+  "frames": [
+   "frames/flowers_yellow/flowers_yellow_0.png",
+   "frames/flowers_yellow/flowers_yellow_1.png",
+   "frames/flowers_yellow/flowers_yellow_2.png",
+   "frames/flowers_yellow/flowers_yellow_3.png",
+   "frames/flowers_yellow/flowers_yellow_4.png",
+   "frames/flowers_yellow/flowers_yellow_5.png",
+   "frames/flowers_yellow/flowers_yellow_6.png",
+   "frames/flowers_yellow/flowers_yellow_7.png"
+  ],
+  "ms": 180
+ },
+ "poppies": {
+  "file": "poppies.png",
+  "w": 16,
+  "h": 16,
+  "ground": [
+   8,
+   14
+  ],
+  "strip": "strips/poppies_strip.png",
+  "frames": [
+   "frames/poppies/poppies_0.png",
+   "frames/poppies/poppies_1.png",
+   "frames/poppies/poppies_2.png",
+   "frames/poppies/poppies_3.png",
+   "frames/poppies/poppies_4.png",
+   "frames/poppies/poppies_5.png",
+   "frames/poppies/poppies_6.png",
+   "frames/poppies/poppies_7.png"
+  ],
+  "ms": 180
+ },
+ "daisies": {
+  "file": "daisies.png",
+  "w": 16,
+  "h": 16,
+  "ground": [
+   8,
+   14
+  ],
+  "strip": "strips/daisies_strip.png",
+  "frames": [
+   "frames/daisies/daisies_0.png",
+   "frames/daisies/daisies_1.png",
+   "frames/daisies/daisies_2.png",
+   "frames/daisies/daisies_3.png",
+   "frames/daisies/daisies_4.png",
+   "frames/daisies/daisies_5.png",
+   "frames/daisies/daisies_6.png",
+   "frames/daisies/daisies_7.png"
+  ],
+  "ms": 180
+ },
+ "fence_0": {
+  "file": "fence_0.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_1": {
+  "file": "fence_1.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_2": {
+  "file": "fence_2.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_3": {
+  "file": "fence_3.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_4": {
+  "file": "fence_4.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_5": {
+  "file": "fence_5.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_6": {
+  "file": "fence_6.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_7": {
+  "file": "fence_7.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_8": {
+  "file": "fence_8.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_9": {
+  "file": "fence_9.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_10": {
+  "file": "fence_10.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_11": {
+  "file": "fence_11.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_12": {
+  "file": "fence_12.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_13": {
+  "file": "fence_13.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_14": {
+  "file": "fence_14.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ },
+ "fence_15": {
+  "file": "fence_15.png",
+  "w": 16,
+  "h": 24,
+  "ground": [
+   8,
+   16
+  ]
+ }
+}
