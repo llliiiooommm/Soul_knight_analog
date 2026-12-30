@@ -89,6 +89,21 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
             HudRoot,
         ))
         .id();
+    // darkened screen edges, drawn under the HUD panels
+    let vignette = commands
+        .spawn((
+            ImageNode::new(assets.vignette.clone()),
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                top: Val::Px(0.0),
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                ..default()
+            },
+        ))
+        .id();
+    commands.entity(root).add_child(vignette);
 
     // top-left column: minimap, a small gap, then hp + coins under it
     let mw = minimap_w();
@@ -240,6 +255,18 @@ pub fn spawn_hud(commands: &mut Commands, assets: &GameAssets) {
     commands
         .entity(br)
         .add_children(&[dash_text, dash_bg, ability]);
+    let relics = commands
+        .spawn((
+            Node {
+                flex_wrap: FlexWrap::Wrap,
+                max_width: Val::Px(220.0),
+                column_gap: Val::Px(2.0),
+                ..default()
+            },
+            crate::game::relics::RelicRow(0),
+        ))
+        .id();
+    commands.entity(br).add_child(relics);
 
     // bottom-center: interaction hint
     let hint = label(commands, assets, "", 18.0, TEXT_GOLD);
@@ -337,15 +364,35 @@ pub fn update_hud(
         } else if coin.is_some() {
             **t = format!("{}", stats.coins);
         } else if fl.is_some() {
-            **t = format!("Этаж {} — {}", stats.floor + 1, BIOMES[floor.biome].name);
+            let boss_floor = if crate::game::floor::is_boss_floor(stats.floor) {
+                "\nвпереди босс!"
+            } else {
+                ""
+            };
+            let mode = if stats.daily > 0 {
+                "\nзабег дня"
+            } else if stats.cursed {
+                "\nпроклятие!"
+            } else {
+                ""
+            };
+            **t = format!(
+                "Этаж {} — {}{boss_floor}{mode}",
+                stats.floor + 1,
+                BIOMES[floor.biome].name
+            );
         } else if wn.is_some() {
             **t = def.name.to_string();
         } else if ws.is_some() {
+            let extra = if crate::game::weapons::is_melee(def) {
+                "ближний бой".to_string()
+            } else {
+                format!("снарядов {}", def.pellets)
+            };
             **t = format!(
-                "Урон {:.0} · {:.1}/с · снарядов {}",
+                "Урон {:.0} · {:.1}/с · {extra}",
                 def.damage * stats.damage_mult(&save.meta),
                 def.fire_rate * stats.fire_rate_mult(),
-                def.pellets
             );
         } else if h.is_some() {
             **t = hint.0.clone();
@@ -560,6 +607,8 @@ pub fn build_minimap(
                         Some(crate::game::dungeon::RoomKind::Boss) => [150, 60, 60],
                         Some(crate::game::dungeon::RoomKind::Treasure) => [150, 120, 60],
                         Some(crate::game::dungeon::RoomKind::Start) => [70, 130, 90],
+                        Some(crate::game::dungeon::RoomKind::Altar) => [130, 90, 170],
+                        Some(crate::game::dungeon::RoomKind::Arena) => [175, 100, 45],
                         _ => [90, 90, 110],
                     };
                     let f = if current {

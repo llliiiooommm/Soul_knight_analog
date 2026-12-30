@@ -5,11 +5,12 @@ use crate::audio::SfxEvent;
 use crate::game::dungeon;
 use crate::game::extras::populate_floor;
 use crate::game::floor;
-use crate::game::heroes::spawn_pet;
+use crate::game::heroes::{spawn_pet, HEROES};
+use crate::game::relics::{random_relic, spawn_relic};
 use crate::game::player::spawn_player;
 use crate::game::progression::{offer_upgrades, RunStats};
 use crate::game::{EnemyDiedEvent, NextFloorEvent, OfferUpgradeEvent, RunEndedEvent, RunRng};
-use crate::save::{self, SaveData};
+use crate::save::{self, Meta, RunRecord, SaveData};
 use crate::states::{FloorEntity, GameState, HudRoot, ResultsKind, RunEntity};
 use crate::ui::upgrade::UpgradeOffer;
 use bevy::prelude::*;
@@ -23,6 +24,8 @@ pub enum RunMode {
     /// Restart the current attempt with its original layout seed.
     Retry,
     Continue,
+    /// the same map and hero for everyone on a given day
+    Daily,
 }
 
 #[derive(Resource, Default)]
@@ -32,6 +35,31 @@ pub struct RunRequest {
     pub cli_floor: u8,
     /// Kept in memory so retry never depends on the mutable run snapshot.
     pub retry_seed: Option<u64>,
+    pub retry_daily: bool,
+}
+
+/// days since the Unix epoch (UTC)
+pub fn today() -> u32 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| (d.as_secs() / 86_400) as u32)
+}
+
+/// "DD.MM" for a day number
+pub fn date_label(day: u32) -> String {
+    let z = day as i64 + 719_468;
+    let doe = z % 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    format!("{d:02}.{m:02}")
+}
+
+/// points for comparing daily runs with friends
+pub fn score(r: &RunRecord) -> u32 {
+    (r.floor as u32 + 1) * 1000 + r.kills * 10 + r.coins + if r.victory { 5000 } else { 0 }
 }
 
 /// OnEnter(Playing): rebuild the world only when a run was actually requested
@@ -54,7 +82,11 @@ pub fn start_run(
     for e in &hud {
         commands.entity(e).despawn();
     }
-    let fresh = matches!(mode, RunMode::New(_));
+    let mode = match mode {
+        RunMode::Retry if request.retry_daily => RunMode::Daily,
+        m => m,
+    };
+    let fresh = matches!(mode, RunMode::New(_) | RunMode::Retry);
     let (mut stats, cleared) = match mode {
         RunMode::New(seed) => {
             let seed = seed
@@ -71,6 +103,16 @@ pub fn start_run(
             let floor = request.cli_floor.min(2);
             (RunStats::new(seed, &save.meta, floor), HashSet::new())
         }
+        RunMode::Daily => {
+            let day = today();
+            let meta = Meta {
+                hero: day as usize % HEROES.len(),
+                ..default()
+            };
+            let mut stats = RunStats::new(day as u64 * 7_368_787 + 11, &meta, 0);
+            stats.daily = day;
+            (stats, HashSet::new())
+        }
         RunMode::Continue => match save.run.clone() {
             Some(snap) => {
                 let cleared: HashSet<usize> = snap.cleared.iter().copied().collect();
@@ -83,6 +125,7 @@ pub fn start_run(
         },
     };
     request.retry_seed = Some(stats.seed);
+    request.retry_daily = stats.daily > 0;
     // a weapon bought in the Lavka is used up by the next new run
     if fresh {
         if let Some(w) = save.meta.next_weapon.take() {
@@ -101,7 +144,7 @@ pub fn start_run(
         stats.weapon(),
         stats.hero,
     );
-    if let Some(pet) = save.meta.pet {
+    if let Some(pet) = save.meta.pet.filter(|_| stats.daily == 0) {
         spawn_pet(&mut commands, &assets, pet, start_pos);
     }
     populate_floor(
@@ -141,6 +184,7 @@ pub fn next_floor(
         // cleared the current floor without taking damage -> achievement
         if signals.floor_no_damage {
             crate::achievements::unlock(&mut save, &mut queue, 12);
+            save.meta.flawless += 1;
         }
         save.meta.best_floor = save.meta.best_floor.max(stats.floor);
         if stats.floor >= crate::config::TOTAL_FLOORS - 1 {
@@ -150,6 +194,10 @@ pub fn next_floor(
         stats.floor += 1;
         stats.boss_dead = false;
         stats.opened_chests.clear();
+        // a deal struck at the portal now takes effect; the last one pays out
+        let was_cursed = stats.cursed;
+        stats.cursed = stats.deal;
+        stats.deal = false;
         signals.floor_no_damage = true;
         for e in &floor_q {
             commands.entity(e).despawn();
@@ -167,7 +215,7 @@ pub fn next_floor(
             stats.weapon(),
             stats.hero,
         );
-        if let Some(pet) = save.meta.pet {
+        if let Some(pet) = save.meta.pet.filter(|_| stats.daily == 0) {
             spawn_pet(&mut commands, &assets, pet, start_pos);
         }
         populate_floor(
@@ -179,12 +227,22 @@ pub fn next_floor(
             start_pos,
             &mut rng,
         );
+        if was_cursed {
+            if let Some(id) = random_relic(&stats.relics, &mut rng) {
+                spawn_relic(&mut commands, &assets, start_pos + Vec2::new(0.0, -36.0), id);
+            }
+        }
         commands.insert_resource(state);
         commands.insert_resource(grid);
         commands.insert_resource(RunRng(rng));
         save.run = Some(stats.snapshot(&cleared));
         save::persist(&save);
     }
+}
+
+/// coins added to the bank for how deep the run got
+pub fn run_bonus(floor: u8, victory: bool) -> u32 {
+    5 * floor as u32 + if victory { 100 } else { 0 }
 }
 
 pub fn run_ended(
@@ -209,7 +267,27 @@ pub fn run_ended(
                 crate::achievements::unlock(&mut save, &mut queue, 12);
             }
         }
-        save.meta.bank += stats.coins + if ev.victory { 50 } else { 0 };
+        save.meta.bank += stats.coins + run_bonus(stats.floor, ev.victory);
+        let record = RunRecord {
+            hero: stats.hero,
+            pet: save.meta.pet,
+            weapons: stats.weapons,
+            upgrades: stats.upgrades.to_vec(),
+            floor: stats.floor,
+            kills: stats.kills,
+            coins: stats.coins,
+            time: stats.elapsed,
+            victory: ev.victory,
+            daily: stats.daily,
+        };
+        if stats.daily > 0 {
+            save.meta.daily_runs += 1;
+        }
+        if ev.victory && stats.difficulty > 0 {
+            save.meta.hard_wins += 1;
+        }
+        save.meta.history.insert(0, record);
+        save.meta.history.truncate(save::HISTORY_MAX);
         save.meta.runs += 1;
         save.meta.wins += u32::from(ev.victory);
         save.meta.best_floor = save.meta.best_floor.max(stats.floor);

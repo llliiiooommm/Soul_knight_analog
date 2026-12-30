@@ -13,6 +13,10 @@ pub enum RoomKind {
     Start,
     Combat,
     Treasure,
+    /// sacrifice health for an upgrade
+    Altar,
+    /// enemies arrive in waves; guaranteed chest
+    Arena,
     Boss,
 }
 
@@ -89,6 +93,9 @@ pub fn world_to_tile(p: bevy::math::Vec2) -> (i32, i32) {
 pub fn door_between(a: (i32, i32), b: (i32, i32), id: usize, boss: bool) -> Door {
     let (ox, oy) = room_origin(a);
     let horizontal = a.1 == b.1;
+    // doors sit in the middle of each wall
+    let mid_x = OUTER_W / 2;
+    let mid_y = OUTER_H / 2;
     let tiles = if horizontal {
         let (lx, rx) = if a.0 < b.0 {
             (ox, ox + PITCH_X)
@@ -96,10 +103,10 @@ pub fn door_between(a: (i32, i32), b: (i32, i32), id: usize, boss: bool) -> Door
             (ox - PITCH_X, ox)
         };
         vec![
-            (lx + OUTER_W - 1, oy + 6),
-            (lx + OUTER_W - 1, oy + 7),
-            (rx, oy + 6),
-            (rx, oy + 7),
+            (lx + OUTER_W - 1, oy + mid_y),
+            (lx + OUTER_W - 1, oy + mid_y + 1),
+            (rx, oy + mid_y),
+            (rx, oy + mid_y + 1),
         ]
     } else {
         let (ty, by) = if a.1 < b.1 {
@@ -108,10 +115,10 @@ pub fn door_between(a: (i32, i32), b: (i32, i32), id: usize, boss: bool) -> Door
             (oy - PITCH_Y, oy)
         };
         vec![
-            (ox + 8, ty + OUTER_H - 1),
-            (ox + 9, ty + OUTER_H - 1),
-            (ox + 8, by),
-            (ox + 9, by),
+            (ox + mid_x, ty + OUTER_H - 1),
+            (ox + mid_x + 1, ty + OUTER_H - 1),
+            (ox + mid_x, by),
+            (ox + mid_x + 1, by),
         ]
     };
     Door {
@@ -233,6 +240,18 @@ fn make_layout(
     } else {
         leaves.into_iter().take(2).collect()
     };
+    // special rooms: one arena, sometimes an altar
+    let mut others: Vec<usize> = (1..n)
+        .filter(|&i| i != boss && !treasures.contains(&i))
+        .collect();
+    let mut arena = None;
+    let mut altar = None;
+    if others.len() > 2 {
+        arena = Some(others.swap_remove(rng.gen_range(0..others.len())));
+    }
+    if others.len() > 2 && rng.gen_bool(0.6) {
+        altar = Some(others.swap_remove(rng.gen_range(0..others.len())));
+    }
     let mut rooms = cells
         .iter()
         .enumerate()
@@ -245,6 +264,10 @@ fn make_layout(
                 RoomKind::Boss
             } else if treasures.contains(&i) {
                 RoomKind::Treasure
+            } else if arena == Some(i) {
+                RoomKind::Arena
+            } else if altar == Some(i) {
+                RoomKind::Altar
             } else {
                 RoomKind::Combat
             },

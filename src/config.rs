@@ -6,17 +6,17 @@ use bevy::prelude::*;
 pub const GAME_TITLE: &str = "Gunpowder Crypt";
 pub const SAVE_DIR_NAME: &str = "gunpowder_crypt";
 
-/// Campaign length: 15 playable floors, bosses at 5 / 10 / 15.
+/// Campaign length: 15 floors in five acts, a boss on every third floor.
 pub const TOTAL_FLOORS: u8 = 15;
 /// Held / ground weapon sprites are drawn at 85% of their previous scale.
 pub const WEAPON_HOLD_SCALE: f32 = 0.85;
 /// Minimap pixels per world tile.
-pub const MINIMAP_TILE_PX: f32 = 3.0;
+pub const MINIMAP_TILE_PX: f32 = 2.0;
 
 // --- world geometry (pixels == world units) ---
 pub const TILE: f32 = 16.0;
-pub const ROOM_W: i32 = 15; // interior tiles
-pub const ROOM_H: i32 = 11;
+pub const ROOM_W: i32 = 19; // interior tiles
+pub const ROOM_H: i32 = 13;
 pub const OUTER_W: i32 = ROOM_W + 2;
 pub const OUTER_H: i32 = ROOM_H + 2;
 pub const CORR: i32 = 3; // corridor length between room outer walls

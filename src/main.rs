@@ -6,6 +6,7 @@ mod assets;
 mod audio;
 mod config;
 mod game;
+mod quests;
 mod run;
 mod save;
 mod states;
@@ -82,6 +83,9 @@ fn main() {
         .init_resource::<ui::hud::MinimapState>()
         .init_resource::<ui::SettingsReturn>()
         .init_resource::<ui::shop::ShopUi>()
+        .init_resource::<ui::Hub>()
+        .init_resource::<ui::codex::CodexDirty>()
+        .init_resource::<audio::Music>()
         .init_resource::<ui::PauseConfirm>()
         .init_resource::<achievements::RunSignals>()
         .init_resource::<achievements::ToastQueue>()
@@ -124,7 +128,13 @@ fn main() {
         .init_resource::<game::elite_fx::EliteFx>()
         .add_systems(
             Startup,
-            (assets::setup_assets, game::camera::camera_setup, auto_start).chain(),
+            (
+                assets::setup_assets,
+                game::hazards::setup_hazards,
+                game::camera::camera_setup,
+                auto_start,
+            )
+                .chain(),
         )
         // --- state screens ---
         .add_systems(
@@ -157,7 +167,10 @@ fn main() {
             OnExit(states::GameState::Shop),
             states::despawn_with::<states::ShopRoot>,
         )
-        .add_systems(OnEnter(states::GameState::Playing), run::start_run)
+        .add_systems(
+            OnEnter(states::GameState::Playing),
+            (run::start_run, reset_hub),
+        )
         .add_systems(
             OnEnter(states::GameState::Paused),
             (ui::pause::spawn_pause, pause_time),
@@ -199,6 +212,88 @@ fn main() {
             OnExit(states::GameState::Achievements),
             states::despawn_with::<states::AchievementsRoot>,
         )
+        .add_systems(OnEnter(states::GameState::History), ui::history::spawn_history)
+        .add_systems(
+            OnExit(states::GameState::History),
+            states::despawn_with::<states::HistoryRoot>,
+        )
+        .add_systems(
+            Update,
+            ui::achievements::scroll_achievements.run_if(in_state(states::GameState::History)),
+        )
+        .add_systems(OnEnter(states::GameState::Menu), reset_hub)
+        .add_systems(
+            OnEnter(states::GameState::Village),
+            (
+                run::cleanup_run,
+                run::cleanup_hud,
+                unpause_time,
+                game::village::spawn_village,
+            )
+                .chain(),
+        )
+        .add_systems(
+            OnExit(states::GameState::Village),
+            states::despawn_with::<states::VillageRoot>,
+        )
+        .add_systems(
+            Update,
+            (
+                game::village::village_update,
+                game::village::hub_camera,
+                game::floor::tile_anims,
+                game::scenery::flicker,
+            )
+                .run_if(in_state(states::GameState::Village)),
+        )
+        .add_systems(
+            OnEnter(states::GameState::Minecart),
+            game::minecart::spawn_mine,
+        )
+        .add_systems(
+            OnExit(states::GameState::Minecart),
+            states::despawn_with::<states::MineRoot>,
+        )
+        .add_systems(
+            Update,
+            (
+                game::minecart::mine_update,
+                game::village::hub_camera,
+                game::scenery::flicker,
+            )
+                .run_if(in_state(states::GameState::Minecart)),
+        )
+        .add_systems(OnEnter(states::GameState::Quests), ui::codex::spawn_quests)
+        .add_systems(
+            OnExit(states::GameState::Quests),
+            states::despawn_with::<states::CodexRoot>,
+        )
+        .add_systems(
+            Update,
+            (ui::codex::update_quests, ui::achievements::scroll_achievements)
+                .run_if(in_state(states::GameState::Quests)),
+        )
+        .add_systems(OnEnter(states::GameState::Bestiary), ui::codex::spawn_bestiary)
+        .add_systems(
+            OnExit(states::GameState::Bestiary),
+            states::despawn_with::<states::CodexRoot>,
+        )
+        .add_systems(
+            Update,
+            ui::achievements::scroll_achievements.run_if(in_state(states::GameState::Bestiary)),
+        )
+        .add_systems(OnExit(states::GameState::Playing), game::juice::reset_speed)
+        .add_systems(
+            Update,
+            (
+                game::scenery::flicker,
+                game::scenery::follow_lantern,
+                game::scenery::motes,
+            )
+                .run_if(in_state(states::GameState::Playing)),
+        )
+        .add_systems(OnEnter(states::GameState::Menu), reset_clear_color)
+        .add_systems(OnEnter(states::GameState::Village), reset_clear_color)
         // --- global systems ---
         .add_systems(
             Update,
@@ -212,6 +307,10 @@ fn main() {
                 ui::toast::spawn_toasts,
                 ui::toast::update_toasts,
                 run::check_achievements,
+                auto_pause,
+                audio::music,
+                ui::scale::auto_ui_scale,
+                ui::scale::animate_portraits,
                 esc_and_confirm,
                 screenshot_key,
                 dev_quit,
@@ -226,19 +325,30 @@ fn main() {
                     game::player::gun_follow,
                     game::heroes::hero_ability,
                     game::enemies::enemy_ai,
+                    game::enemies::healer_pulse,
                     game::bosses::boss_ai,
                     game::heroes::pet_ai,
+                    game::heroes::melee_step,
+                    game::heroes::reflect_shots,
                     game::extras::barrels,
+                    game::hazards::hazard_step,
+                )
+                    .chain(),
+                (
                     game::projectiles::projectile_step,
                     game::projectiles::apply_combat,
                     game::extras::bullet_effects,
+                    game::extras::poison,
+                    game::relics::skull_bonus,
+                    game::juice::damage_numbers,
                     game::player::player_damage,
                     game::enemies::enemy_death,
                     game::enemies::dying_cleanup,
                     game::floor::room_logic,
                     game::floor::door_visuals,
                     game::floor::spike_traps,
-                ),
+                )
+                    .chain(),
                 (
                     game::floor::tile_anims,
                     game::pickups::coin_magnet,
@@ -246,6 +356,7 @@ fn main() {
                     game::pickups::weapon_bob,
                     game::pickups::interact,
                     game::extras::stall_interact,
+                    game::extras::altar_interact,
                     game::camera::follow_camera,
                     game::camera::apply_shake,
                     run::on_enemy_died,
@@ -257,7 +368,21 @@ fn main() {
                     ui::hud::build_minimap,
                     ui::hud::update_minimap,
                     game::heroes::ability_hud,
-                ),
+                )
+                    .chain(),
+                (
+                    game::relics::relic_pickup,
+                    game::relics::relic_effects,
+                    game::relics::fire_trail,
+                    game::relics::break_cracked,
+                    game::relics::interact_extras,
+                    game::relics::spawn_obelisk,
+                    game::relics::relic_hud,
+                    game::juice::popups,
+                    game::juice::footsteps,
+                    game::juice::hit_stop,
+                )
+                    .chain(),
                 (
                     game::elite_fx::elite_attach_visuals,
                     game::elite_fx::elite_regen,
@@ -296,6 +421,33 @@ fn unpause_time(mut time: ResMut<Time<Virtual>>) {
     time.unpause();
 }
 
+/// pause when the player clicks outside the game window
+fn auto_pause(
+    dev: Res<DevMode>,
+    mut focus: EventReader<bevy::window::WindowFocused>,
+    state: Res<State<states::GameState>>,
+    mut next: ResMut<NextState<states::GameState>>,
+) {
+    let lost = focus.read().filter(|f| !f.focused).count() > 0;
+    // never override a transition that is already pending (upgrade, results)
+    if lost
+        && !dev.auto
+        && *state.get() == states::GameState::Playing
+        && matches!(*next, NextState::Unchanged)
+    {
+        next.set(states::GameState::Paused);
+    }
+}
+
+/// floors tint the void; menus and the village use the default
+fn reset_clear_color(mut clear: ResMut<ClearColor>) {
+    clear.0 = Color::srgb(0.03, 0.02, 0.05);
+}
+
+fn reset_hub(mut hub: ResMut<ui::Hub>) {
+    hub.from_village = false;
+}
+
 fn auto_start(
     dev: Res<DevMode>,
     mut request: ResMut<run::RunRequest>,
@@ -317,6 +469,7 @@ fn esc_and_confirm(
     mut request: ResMut<run::RunRequest>,
     save: Res<save::SaveData>,
     settings_return: Res<ui::SettingsReturn>,
+    hub: Res<ui::Hub>,
 ) {
     use states::GameState::*;
     if keys.just_pressed(keymap.pause) {
@@ -324,19 +477,22 @@ fn esc_and_confirm(
             Playing => next.set(Paused),
             Paused => next.set(Playing),
             Settings => next.set(settings_return.0),
-            Shop | Achievements => next.set(Menu),
+            Achievements => next.set(Menu),
+            Shop | History | Quests | Bestiary => {
+                next.set(if hub.from_village { Village } else { Menu })
+            }
             _ => {}
         }
     }
     if keys.just_pressed(keymap.confirm) {
         match state.get() {
             Menu => {
-                request.pending = Some(if save.run.is_some() {
-                    run::RunMode::Continue
+                if save.run.is_some() {
+                    request.pending = Some(run::RunMode::Continue);
+                    next.set(Playing);
                 } else {
-                    run::RunMode::New(None)
-                });
-                next.set(Playing);
+                    next.set(Village);
+                }
             }
             Paused => next.set(Playing),
             Results => {

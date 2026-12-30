@@ -1,6 +1,9 @@
 //! UI helpers, button styling and centralized action routing.
 
 pub mod achievements;
+pub mod codex;
+pub mod scale;
+pub mod history;
 pub mod hud;
 pub mod menu;
 pub mod menu_anim;
@@ -54,6 +57,10 @@ pub enum UiAction {
     ShakeToggle,
     ShopTab(u8),
     ShopBuy(u8),
+    OpenHistory,
+    OpenVillage,
+    ClaimQuest(u8),
+    EquipSkin(u8),
     ChooseUpgrade(u8),
     PauseGame,
     OpenAchievements,
@@ -480,6 +487,12 @@ pub fn clamp_window_preset(w: [u32; 2]) -> [u32; 2] {
         .unwrap_or(WINDOW_PRESETS[0])
 }
 
+/// screens opened from the village lead back to it
+#[derive(Resource, Default)]
+pub struct Hub {
+    pub from_village: bool,
+}
+
 pub fn handle_actions(
     mut clicks: EventReader<UiClickEvent>,
     state: Res<State<GameState>>,
@@ -495,6 +508,8 @@ pub fn handle_actions(
     offer: Res<upgrade::UpgradeOffer>,
     mut stats: Option<ResMut<crate::game::progression::RunStats>>,
     floor: Option<Res<crate::game::floor::FloorState>>,
+    hub: Res<Hub>,
+    mut codex: ResMut<codex::CodexDirty>,
 ) {
     for ev in clicks.read() {
         match ev.0 {
@@ -513,6 +528,7 @@ pub fn handle_actions(
                 }
             }
             UiAction::OpenShop => next.set(GameState::Shop),
+            UiAction::OpenHistory => next.set(GameState::History),
             UiAction::OpenSettings => {
                 settings_return.0 = *state.get();
                 next.set(GameState::Settings);
@@ -522,7 +538,23 @@ pub fn handle_actions(
                 next.set(GameState::Settings);
             }
             UiAction::OpenAchievements => next.set(GameState::Achievements),
-            UiAction::BackMenu => next.set(GameState::Menu),
+            UiAction::BackMenu => next.set(if hub.from_village {
+                GameState::Village
+            } else {
+                GameState::Menu
+            }),
+            UiAction::OpenVillage => next.set(GameState::Village),
+            UiAction::ClaimQuest(i) => {
+                if crate::quests::claim(&mut save, i as usize) {
+                    save::persist(&save);
+                }
+                codex.0 = true;
+            }
+            UiAction::EquipSkin(i) => {
+                save.meta.skin = i as usize;
+                save::persist(&save);
+                codex.0 = true;
+            }
             UiAction::Back => next.set(settings_return.0),
             UiAction::Resume => next.set(GameState::Playing),
             UiAction::RestartRun => {

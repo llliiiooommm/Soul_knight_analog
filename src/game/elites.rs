@@ -21,7 +21,7 @@ pub const BLAST_PLAYER_DAMAGE: i32 = 3;
 /// Chance that any elite drops a heart on top of the coin reward.
 const HEART_CHANCE: f64 = 0.25;
 /// Elites are drawn (and collide) slightly larger than regular enemies.
-const ELITE_SCALE: f32 = 1.12;
+const ELITE_SCALE: f32 = 1.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum EliteKind {
@@ -116,7 +116,7 @@ pub fn max_per_room(floor: u8) -> u8 {
 }
 
 pub fn reward_coins(floor: u8) -> u32 {
-    4 + floor as u32 / 2
+    2 + floor as u32 / 4
 }
 
 pub fn blast_damage(floor: u8) -> f32 {

@@ -2,6 +2,7 @@
 
 use crate::assets::GameAssets;
 use crate::game::progression::RunStats;
+use crate::save::SaveData;
 use crate::states::{ResultsKind, ResultsRoot};
 use crate::ui::*;
 use bevy::prelude::*;
@@ -11,6 +12,7 @@ pub fn spawn_results(
     assets: Res<GameAssets>,
     kind: Res<ResultsKind>,
     stats: Option<Res<RunStats>>,
+    save: Res<SaveData>,
 ) {
     let victory = *kind == ResultsKind::Victory;
     let root = fullscreen(&mut commands, Color::srgb(0.05, 0.04, 0.08));
@@ -36,22 +38,31 @@ pub fn spawn_results(
             format!("Этаж: {} из {}", s.floor + 1, crate::config::TOTAL_FLOORS),
             format!("Убийств: {}", s.kills),
             format!(
-                "Монет в банк: {}{}",
+                "Монет в банк: {} + {} за забег",
                 s.coins,
-                if victory {
-                    " + 50 за победу"
-                } else {
-                    ""
-                }
+                crate::run::run_bonus(s.floor, victory)
             ),
             format!("Время: {:.0} с   Seed: {}", s.elapsed, s.seed),
         ];
         for l in lines {
             children.push(label(&mut commands, &assets, &l, 20.0, TEXT_MAIN));
         }
+        children.push(history::build_summary(
+            &mut commands,
+            &assets,
+            s.hero,
+            save.meta.pet,
+            s.weapons,
+            &s.upgrades,
+        ));
     }
     let retry = button(&mut commands, &assets, "Ещё раз", UiAction::Retry, 240.0);
+    let village = button(&mut commands, &assets, "В деревню", UiAction::OpenVillage, 240.0);
     let menu = button(&mut commands, &assets, "В меню", UiAction::BackMenu, 240.0);
-    children.extend([retry, menu]);
+    if let Some(r) = save.meta.history.first().filter(|r| r.daily > 0) {
+        let text = format!("Забег дня: счёт {}", crate::run::score(r));
+        children.push(label(&mut commands, &assets, &text, 20.0, TEXT_GOLD));
+    }
+    children.extend([retry, village, menu]);
     commands.entity(root).add_children(&children);
 }

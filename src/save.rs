@@ -3,11 +3,35 @@
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
- 
+
 pub const SAVE_VERSION: u32 = 2;
-pub const UPGRADE_COUNT: usize = 14;
+pub const UPGRADE_COUNT: usize = 15;
 pub const PERM_COUNT: usize = 3;
-pub const ACH_COUNT: usize = 16;
+pub const ACH_COUNT: usize = 28;
+/// enemy kinds followed by the five bosses
+pub const BESTIARY_SIZE: usize = 24;
+/// floor layout revision: unfinished runs from older layouts are discarded
+pub const RUN_LAYOUT: u8 = 2;
+/// finished runs kept for the history screen
+pub const HISTORY_MAX: usize = 30;
+
+/// how a finished run ended
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct RunRecord {
+    pub hero: usize,
+    pub pet: Option<usize>,
+    pub weapons: [usize; 2],
+    pub upgrades: Vec<u8>,
+    /// floor index reached (0-based)
+    pub floor: u8,
+    pub kills: u32,
+    pub coins: u32,
+    pub time: f32,
+    pub victory: bool,
+    /// day number of a daily run, 0 for a normal one
+    #[serde(default)]
+    pub daily: u32,
+}
 
 #[derive(Resource, Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -62,6 +86,38 @@ pub struct Meta {
     pub pets_owned: Vec<usize>,
     #[serde(default)]
     pub next_weapon: Option<usize>,
+    /// newest first
+    #[serde(default)]
+    pub history: Vec<RunRecord>,
+    #[serde(default)]
+    pub difficulty: u8,
+    #[serde(default)]
+    pub rescued: u32,
+    #[serde(default)]
+    pub mimics: u32,
+    #[serde(default)]
+    pub relics_found: u32,
+    /// floors cleared without damage
+    #[serde(default)]
+    pub flawless: u32,
+    #[serde(default)]
+    pub minecart_coins: u32,
+    #[serde(default)]
+    pub secrets: u32,
+    #[serde(default)]
+    pub deals: u32,
+    #[serde(default)]
+    pub daily_runs: u32,
+    #[serde(default)]
+    pub hard_wins: u32,
+    #[serde(default)]
+    pub quests_claimed: Vec<usize>,
+    #[serde(default)]
+    pub skin: usize,
+    #[serde(default)]
+    pub skins_owned: Vec<usize>,
+    #[serde(default)]
+    pub bestiary: Vec<u32>,
 }
 
 /// Achievement persistence (save v2). `order` = unlock sequence (0 = locked).
@@ -101,6 +157,20 @@ pub struct RunSnapshot {
     pub boss_dead: bool,
     #[serde(default)]
     pub hero: usize,
+    #[serde(default)]
+    pub layout: u8,
+    #[serde(default)]
+    pub relics: Vec<u8>,
+    #[serde(default)]
+    pub daily: u32,
+    #[serde(default)]
+    pub difficulty: u8,
+    #[serde(default)]
+    pub cursed: bool,
+    #[serde(default)]
+    pub deal: bool,
+    #[serde(default)]
+    pub revived: bool,
 }
 
 #[derive(Resource, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -164,6 +234,10 @@ pub fn load_from(path: &Path) -> SaveData {
             // only the two menu presets are offered; map anything else to the
             // closest one so old saves keep working
             d.settings.window = crate::ui::clamp_window_preset(d.settings.window);
+            // an unfinished run from an older map layout cannot be restored
+            if d.run.as_ref().is_some_and(|r| r.layout != RUN_LAYOUT) {
+                d.run = None;
+            }
             if let Some(r) = &mut d.run {
                 r.upgrades.resize(UPGRADE_COUNT, 0);
                 r.slot = r.slot.min(1);
@@ -177,6 +251,16 @@ pub fn load_from(path: &Path) -> SaveData {
                 .meta
                 .next_weapon
                 .filter(|&w| w < crate::game::weapons::WEAPONS.len());
+            let last = crate::game::weapons::WEAPONS.len() - 1;
+            d.meta.history.truncate(HISTORY_MAX);
+            d.meta.difficulty = d.meta.difficulty.min(2);
+            d.meta.skin = d.meta.skin.min(crate::quests::SKINS.len() - 1);
+            for rec in &mut d.meta.history {
+                rec.hero = rec.hero.min(crate::game::heroes::HEROES.len() - 1);
+                rec.pet = rec.pet.filter(|&p| p < crate::game::heroes::PETS.len());
+                rec.weapons = [rec.weapons[0].min(last), rec.weapons[1].min(last)];
+                rec.upgrades.resize(UPGRADE_COUNT, 0);
+            }
             d.ach.unlocked.resize(ACH_COUNT, false);
             d.ach.order.resize(ACH_COUNT, 0);
             d.ach.recent.retain(|&i| i < ACH_COUNT);
@@ -245,6 +329,13 @@ mod tests {
             opened_chests: vec![4],
             boss_dead: false,
             hero: 0,
+            layout: RUN_LAYOUT,
+            relics: vec![],
+            daily: 0,
+            difficulty: 0,
+            cursed: false,
+            deal: false,
+            revived: false,
         });
         save_to(&p, &d).unwrap();
         let loaded = load_from(&p);

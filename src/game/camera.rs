@@ -32,9 +32,14 @@ pub fn camera_setup(mut commands: Commands) {
 /// Integer zoom: never above the base view zoom, and small enough that a
 /// whole room fits between the HUD panels (never below 1).
 pub fn pick_zoom(w: f32, h: f32) -> i32 {
+    pick_zoom_scaled(w, h, 1.0)
+}
+
+/// the same with the HUD drawn `ui` times larger
+pub fn pick_zoom_scaled(w: f32, h: f32, ui: f32) -> i32 {
     let base = (w / VIEW_BASE_W).min(h / VIEW_BASE_H).floor() as i32;
-    let free_w = w - HUD_RESERVE_LEFT - HUD_RESERVE_RIGHT;
-    let free_h = h - HUD_RESERVE_TOP - HUD_RESERVE_BOTTOM;
+    let free_w = w - (HUD_RESERVE_LEFT + HUD_RESERVE_RIGHT) * ui;
+    let free_h = h - (HUD_RESERVE_TOP + HUD_RESERVE_BOTTOM) * ui;
     let fit = (free_w / ROOM_PX_W).min(free_h / ROOM_PX_H).floor() as i32;
     base.min(fit).clamp(1, 6)
 }
@@ -72,6 +77,7 @@ pub fn follow_camera(
     windows: Query<&Window, With<PrimaryWindow>>,
     player_q: Query<&Transform, With<Player>>,
     mut cam_q: Query<(&mut Transform, &mut Projection), (With<Camera2d>, Without<Player>)>,
+    ui: Res<bevy::ui::UiScale>,
 ) {
     let Ok(window) = windows.single() else { return };
     let Ok((mut cam_tf, mut proj)) = cam_q.single_mut() else {
@@ -81,7 +87,7 @@ pub fn follow_camera(
     if w < 1.0 || h < 1.0 {
         return;
     }
-    let zoom = pick_zoom(w, h);
+    let zoom = pick_zoom_scaled(w, h, ui.0);
     let zf = zoom as f32;
     if let Projection::Orthographic(p) = &mut *proj {
         p.scale = 1.0 / zf;
@@ -92,7 +98,7 @@ pub fn follow_camera(
         return;
     };
     let dt = time.delta_secs();
-    let target = focus_point(&floor.layout, player.translation.truncate()) + hud_shift(zf);
+    let target = focus_point(&floor.layout, player.translation.truncate()) + hud_shift(zf / ui.0);
     let cur = cam_tf.translation.truncate();
     let mut pos = if (target - cur).length() > SNAP_DISTANCE {
         target

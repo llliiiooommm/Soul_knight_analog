@@ -137,7 +137,7 @@ pub fn spawn_settings(mut commands: Commands, assets: Res<GameAssets>, save: Res
     let controls = label(
         &mut commands,
         &assets,
-        "WASD движение  ·  ЛКМ огонь  ·  Space рывок  ·  E действие",
+        "WASD движение  ·  ЛКМ огонь  ·  ПКМ умение  ·  Space рывок  ·  E действие",
         12.0,
         Color::srgb(0.72, 0.69, 0.62),
     );

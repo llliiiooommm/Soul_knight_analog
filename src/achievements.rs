@@ -133,6 +133,78 @@ pub const ACH_DEFS: [AchDef; ACH_COUNT] = [
         icon: "gift_green_open.png",
         target: Some(8),
     },
+    AchDef {
+        name: "Охотник на мимиков",
+        desc: "Убейте 5 мимиков",
+        icon: "chest_gold_open.png",
+        target: Some(5),
+    },
+    AchDef {
+        name: "Спаситель",
+        desc: "Освободите 3 пленников",
+        icon: "heart_red.png",
+        target: Some(3),
+    },
+    AchDef {
+        name: "Деревня растёт",
+        desc: "Освободите 6 пленников",
+        icon: "heart_gold.png",
+        target: Some(6),
+    },
+    AchDef {
+        name: "Искатель тайн",
+        desc: "Взорвите 3 тайника",
+        icon: "diamond.png",
+        target: Some(3),
+    },
+    AchDef {
+        name: "Реликварий",
+        desc: "Найдите 10 реликвий",
+        icon: "crown_silver.png",
+        target: Some(10),
+    },
+    AchDef {
+        name: "Сделка с тьмой",
+        desc: "Примите проклятие",
+        icon: "pin_gold.png",
+        target: Some(1),
+    },
+    AchDef {
+        name: "Вагонетчик",
+        desc: "Соберите 50 монет на вагонетке",
+        icon: "coin_silver.png",
+        target: Some(50),
+    },
+    AchDef {
+        name: "Соперник",
+        desc: "Сыграйте 3 забега дня",
+        icon: "medal_silver.png",
+        target: Some(3),
+    },
+    AchDef {
+        name: "Гроза боссов",
+        desc: "Победите 10 боссов",
+        icon: "trophy_silver.png",
+        target: Some(10),
+    },
+    AchDef {
+        name: "Мясник",
+        desc: "Убейте 500 врагов",
+        icon: "shield_bronze.png",
+        target: Some(500),
+    },
+    AchDef {
+        name: "Сквозь тьму",
+        desc: "Победите на высокой сложности",
+        icon: "shield_silver.png",
+        target: Some(1),
+    },
+    AchDef {
+        name: "Легенда",
+        desc: "Победите 3 раза",
+        icon: "crown_gold.png",
+        target: Some(3),
+    },
 ];
 
 /// current metric value for an achievement (for progress display)
@@ -151,6 +223,18 @@ pub fn metric(id: usize, m: &Meta, sig: &RunSignals) -> u32 {
         13 => m.dashes,
         14 => m.upgrades_taken,
         15 => m.weapons_picked,
+        16 => m.mimics,
+        17 => m.rescued,
+        18 => m.rescued,
+        19 => m.secrets,
+        20 => m.relics_found,
+        21 => m.deals,
+        22 => m.minecart_coins,
+        23 => m.daily_runs,
+        24 => m.bosses_killed,
+        25 => m.total_kills,
+        26 => m.hard_wins,
+        27 => m.wins,
         _ => 0,
     }
 }

@@ -7,6 +7,7 @@ use crate::game::progression::{perm_cost, PERMS};
 use crate::game::weapons::WEAPONS;
 use crate::save::{self, SaveData};
 use crate::states::ShopRoot;
+use crate::ui::scale::PortraitAnim;
 use crate::ui::*;
 use bevy::prelude::*;
 
@@ -74,7 +75,7 @@ pub fn buy(save: &mut SaveData, tab: u8, i: usize) {
             if let Some(def) = PETS.get(i) {
                 if meta.pets_owned.contains(&i) {
                     meta.pet = if meta.pet == Some(i) { None } else { Some(i) };
-                } else if meta.bank >= def.cost {
+                } else if def.cost > 0 && meta.bank >= def.cost {
                     meta.bank -= def.cost;
                     meta.pets_owned.push(i);
                     meta.pet = Some(i);
@@ -83,9 +84,22 @@ pub fn buy(save: &mut SaveData, tab: u8, i: usize) {
         }
         _ => {
             if let Some(&(weapon, cost)) = SHOP_WEAPONS.get(i) {
-                if meta.next_weapon.is_none() && meta.bank >= cost {
-                    meta.bank -= cost;
-                    meta.next_weapon = Some(weapon);
+                let price_of = |w: usize| {
+                    SHOP_WEAPONS
+                        .iter()
+                        .find(|(id, _)| *id == w)
+                        .map_or(0, |(_, c)| *c)
+                };
+                if meta.next_weapon == Some(weapon) {
+                    // changed your mind before the run: full refund
+                    meta.bank += cost;
+                    meta.next_weapon = None;
+                } else {
+                    let refund = meta.next_weapon.map_or(0, price_of);
+                    if meta.bank + refund >= cost {
+                        meta.bank = meta.bank + refund - cost;
+                        meta.next_weapon = Some(weapon);
+                    }
                 }
             }
         }
@@ -93,7 +107,7 @@ pub fn buy(save: &mut SaveData, tab: u8, i: usize) {
     save::persist(save);
 }
 
-fn picture(commands: &mut Commands, image: ImageNode, width: f32, height: f32) -> Entity {
+pub fn picture(commands: &mut Commands, image: ImageNode, width: f32, height: f32) -> Entity {
     commands
         .spawn((
             image,
@@ -107,15 +121,18 @@ fn picture(commands: &mut Commands, image: ImageNode, width: f32, height: f32) -
         .id()
 }
 
-fn portrait(commands: &mut Commands, assets: &GameAssets, name: &str) -> Entity {
+pub fn portrait(commands: &mut Commands, assets: &GameAssets, name: &str) -> Entity {
     let c = &assets.chars[name];
-    let index = c
+    // a walk cycle brings the cards to life
+    let cycle = c
         .anims
-        .get("idle_down")
-        .or_else(|| c.anims.get("idle"))
-        .or_else(|| c.anims.get("idle_left"))
-        .and_then(|a| a.indices.first().copied())
-        .unwrap_or(0);
+        .get("walk_down")
+        .or_else(|| c.anims.get("move"))
+        .or_else(|| c.anims.get("move_right"))
+        .or_else(|| c.anims.get("idle"));
+    let frames = cycle.map(|a| a.indices.clone()).unwrap_or_default();
+    let fps = cycle.map_or(1.0, |a| a.fps);
+    let index = frames.first().copied().unwrap_or(0);
     let image = ImageNode {
         image: c.image.clone(),
         texture_atlas: Some(TextureAtlas {
@@ -124,7 +141,13 @@ fn portrait(commands: &mut Commands, assets: &GameAssets, name: &str) -> Entity 
         }),
         ..default()
     };
-    picture(commands, image, 64.0, 64.0)
+    let e = picture(commands, image, 64.0, 64.0);
+    commands.entity(e).insert(PortraitAnim {
+        frames,
+        fps,
+        t: 0.0,
+    });
+    e
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -263,6 +286,8 @@ fn build(commands: &mut Commands, assets: &GameAssets, save: &SaveData, tab: u8)
                     ("с тобой".to_string(), "Убрать")
                 } else if meta.pets_owned.contains(&i) {
                     ("куплен".to_string(), "Выбрать")
+                } else if def.cost == 0 {
+                    ("награда старейшины".to_string(), "Закрыто")
                 } else {
                     (format!("{} мон.", def.cost), "Купить")
                 };
@@ -290,7 +315,9 @@ fn build(commands: &mut Commands, assets: &GameAssets, save: &SaveData, tab: u8)
                 let img = picture(commands, image, 80.0, 50.0);
                 let desc = format!("Урон {:.0} · {:.1}/с", def.damage, def.fire_rate);
                 let (status, action) = if meta.next_weapon == Some(w) {
-                    ("ждёт забега".to_string(), "Взято")
+                    ("ждёт забега".to_string(), "Вернуть")
+                } else if meta.next_weapon.is_some() {
+                    (format!("{cost} мон."), "Заменить")
                 } else {
                     (format!("{cost} мон."), "Купить")
                 };
@@ -324,7 +351,7 @@ fn build(commands: &mut Commands, assets: &GameAssets, save: &SaveData, tab: u8)
         let note = label(
             commands,
             assets,
-            "Одно оружие на следующую новую игру",
+            "На следующую новую игру. До старта можно менять: монеты вернутся",
             12.0,
             TEXT_MAIN,
         );

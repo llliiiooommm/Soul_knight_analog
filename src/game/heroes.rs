@@ -1,4 +1,4 @@
-//! Playable heroes, their active abilities (RMB / F) and combat pets.
+//! Playable heroes, their active abilities (RMB / F), melee swings and pets.
 
 use crate::anim::{AnimState, FxTtl};
 use crate::assets::GameAssets;
@@ -9,7 +9,7 @@ use crate::game::enemies::{set_dir_anim, Dying, Enemy};
 use crate::game::floor::{slide_move, FloorGrid};
 use crate::game::player::Player;
 use crate::game::progression::RunStats;
-use crate::game::projectiles::{spawn_shot, HitEnemyEvent, ShotDesc};
+use crate::game::projectiles::{spawn_shot, AbilityShot, HitEnemyEvent, Projectile, ShotDesc};
 use crate::save::SaveData;
 use bevy::prelude::*;
 
@@ -19,6 +19,7 @@ pub struct HeroDef {
     pub desc: &'static str,
     pub ability: &'static str,
     pub cooldown: f32,
+    /// signature weapon (slot 1); the pistol is always in slot 2
     pub weapon: usize,
     pub hp_bonus: i32,
     pub speed: f32,
@@ -29,10 +30,10 @@ pub const HEROES: [HeroDef; 4] = [
     HeroDef {
         name: "Рыцарь",
         char: "knight",
-        desc: "Крепкий боец. Щит на 2.5 с",
-        ability: "Щит",
-        cooldown: 12.0,
-        weapon: 0,
+        desc: "Клинок и пистолет. Щит отражает пули",
+        ability: "Зеркало",
+        cooldown: 9.0,
+        weapon: 13,
         hp_bonus: 0,
         speed: 1.0,
         cost: 0,
@@ -40,35 +41,35 @@ pub const HEROES: [HeroDef; 4] = [
     HeroDef {
         name: "Разбойник",
         char: "rogue",
-        desc: "Быстрый. Веер из 14 ножей",
+        desc: "Быстрый и хрупкий. Веер ножей",
         ability: "Ножи",
-        cooldown: 6.0,
+        cooldown: 10.0,
         weapon: 1,
         hp_bonus: -3,
-        speed: 1.15,
-        cost: 120,
+        speed: 1.12,
+        cost: 100,
     },
     HeroDef {
         name: "Маг",
         char: "mage",
-        desc: "Посох. Замораживает врагов",
+        desc: "Посох. Замораживает толпу",
         ability: "Мороз",
-        cooldown: 10.0,
+        cooldown: 12.0,
         weapon: 5,
         hp_bonus: -2,
         speed: 1.0,
-        cost: 150,
+        cost: 130,
     },
     HeroDef {
         name: "Лучник",
         char: "archer",
-        desc: "Лук. Молнии бьют 5 врагов",
+        desc: "Лук. Молнии бьют 4 врагов",
         ability: "Гроза",
-        cooldown: 9.0,
+        cooldown: 11.0,
         weapon: 8,
         hp_bonus: -2,
         speed: 1.08,
-        cost: 180,
+        cost: 160,
     },
 ];
 
@@ -82,29 +83,50 @@ pub struct PetDef {
     pub cost: u32,
 }
 
-pub const PETS: [PetDef; 2] = [
+pub const PETS: [PetDef; 4] = [
     PetDef {
         name: "Волк",
         char: "wolf",
         desc: "Сильно кусает раз в секунду",
-        damage: 7.0,
+        damage: 6.0,
         interval: 1.0,
         speed: 120.0,
-        cost: 100,
+        cost: 90,
     },
     PetDef {
         name: "Нетопырь",
         char: "bat",
         desc: "Летает и быстро клюёт",
         damage: 3.0,
-        interval: 0.45,
+        interval: 0.5,
         speed: 140.0,
-        cost: 80,
+        cost: 70,
+    },
+    PetDef {
+        name: "Призрак",
+        char: "ghost",
+        desc: "Летает сквозь стены",
+        damage: 5.0,
+        interval: 0.8,
+        speed: 115.0,
+        cost: 0,
+    },
+    PetDef {
+        name: "Слизень",
+        char: "slime",
+        desc: "Медленный, но бьёт больно",
+        damage: 11.0,
+        interval: 1.4,
+        speed: 95.0,
+        cost: 0,
     },
 ];
 
 /// (weapon id, price) sold in the Lavka for the next run only
-pub const SHOP_WEAPONS: [(usize, u32); 4] = [(2, 30), (3, 40), (6, 50), (12, 60)];
+pub const SHOP_WEAPONS: [(usize, u32); 4] = [(2, 25), (3, 35), (6, 45), (12, 55)];
+
+/// how far the blade reaches from the hero's centre
+pub const SWING_REACH: f32 = 34.0;
 
 #[derive(Component)]
 pub struct Pet {
@@ -114,6 +136,15 @@ pub struct Pet {
 
 #[derive(Component)]
 pub struct AbilityText;
+
+/// one melee swing, resolved on the frame after it is spawned
+#[derive(Component)]
+pub struct Swing {
+    pub pos: Vec2,
+    pub dir: Vec2,
+    pub damage: f32,
+    pub knockback: f32,
+}
 
 fn attach_fx(
     commands: &mut Commands,
@@ -177,52 +208,75 @@ pub fn hero_ability(
             let p = t.translation.truncate();
             ((p - pos).length(), e, p)
         })
-        .filter(|n| n.0 < 170.0)
+        .filter(|n| n.0 < 160.0)
         .collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
 
     match stats.hero {
         0 => {
-            pl.shield_t = 2.5;
-            attach_fx(&mut commands, &assets, player, "shield_bubble", 2.5, 1.5);
+            // shockwave now, then three seconds of reflecting (see reflect_shots)
+            pl.shield_t = 3.0;
+            attach_fx(&mut commands, &assets, player, "shield_bubble", 3.0, 1.6);
+            for &(_, e, p) in near.iter().filter(|n| n.0 < 60.0) {
+                hits.write(HitEnemyEvent {
+                    target: e,
+                    damage: 10.0 * power,
+                    dir: (p - pos).normalize_or_zero(),
+                    knockback: 260.0,
+                    procs: false,
+                });
+            }
+            crate::anim::spawn_effect(
+                &mut commands,
+                &assets,
+                "magic_aura",
+                "loop",
+                pos,
+                4.0,
+                Color::srgb(1.0, 0.85, 0.4),
+            );
             sfx.write(SfxEvent::new("upgrade"));
         }
         1 => {
-            for i in 0..14 {
-                let a = i as f32 / 14.0 * std::f32::consts::TAU;
+            for i in 0..8 {
+                let a = i as f32 / 8.0 * std::f32::consts::TAU;
                 let d = Vec2::new(a.cos(), a.sin());
-                spawn_shot(
+                let knife = spawn_shot(
                     &mut commands,
                     &assets,
                     &ShotDesc {
                         visual: "throwing_knife",
                         anim: "fly",
-                        tint: Color::WHITE,
+                        tint: Color::srgb(0.7, 1.0, 0.7),
                         scale: 0.9,
                         pos: pos + d * 8.0,
                         dir: d,
-                        speed: 260.0,
-                        damage: 10.0 * power,
-                        life: 0.6,
-                        pierce: 1,
+                        speed: 250.0,
+                        damage: 7.0 * power,
+                        life: 0.5,
+                        pierce: 0,
                         aoe: 0.0,
                         knockback: 40.0,
                         from_player: true,
                     },
                 );
+                if let Some(k) = knife {
+                    commands.entity(k).insert(AbilityShot);
+                }
             }
-            pl.shield_t = 0.4;
+            pl.shield_t = 0.35;
             sfx.write(SfxEvent::new("dash"));
         }
         2 => {
-            near.retain(|n| n.0 < 110.0);
+            near.retain(|n| n.0 < 90.0);
             if near.is_empty() {
                 return;
             }
             for &(_, e, p) in &near {
                 if let Ok((_, _, mut en, boss)) = enemy_q.get_mut(e) {
-                    let t = if boss.is_some() { 1.0 } else { 3.0 };
+                    let t = if boss.is_some() { 0.6 } else { 2.2 };
                     en.frozen_t = t;
+                    en.chill_cd = t + 3.0;
                     attach_fx(&mut commands, &assets, e, "status_freeze", t, 1.0);
                 }
                 hits.write(HitEnemyEvent {
@@ -230,6 +284,7 @@ pub fn hero_ability(
                     damage: 8.0 * power,
                     dir: (p - pos).normalize_or_zero(),
                     knockback: 0.0,
+                    procs: false,
                 });
             }
             crate::anim::spawn_effect(
@@ -244,15 +299,17 @@ pub fn hero_ability(
             sfx.write(SfxEvent::new("shoot_magic"));
         }
         _ => {
+            near.retain(|n| n.0 < 150.0);
             if near.is_empty() {
                 return;
             }
-            for &(_, e, p) in near.iter().take(5) {
+            for &(_, e, p) in near.iter().take(4) {
                 hits.write(HitEnemyEvent {
                     target: e,
-                    damage: 22.0 * power,
+                    damage: 16.0 * power,
                     dir: (p - pos).normalize_or_zero(),
                     knockback: 30.0,
+                    procs: false,
                 });
                 crate::anim::spawn_effect(
                     &mut commands,
@@ -267,7 +324,88 @@ pub fn hero_ability(
             sfx.write(SfxEvent::new("explosion"));
         }
     }
-    pl.ability_cd = HEROES[stats.hero].cooldown;
+    let haste = if stats.relics.contains(&crate::game::relics::HOURGLASS) {
+        0.65
+    } else {
+        1.0
+    };
+    pl.ability_cd = HEROES[stats.hero].cooldown * haste;
+}
+
+/// Knight's mirror shield: enemy shots that touch it fly back.
+pub fn reflect_shots(
+    stats: Res<RunStats>,
+    save: Res<SaveData>,
+    player_q: Query<(&Player, &Transform)>,
+    mut proj_q: Query<(&mut Projectile, &mut Transform, &mut Sprite), Without<Player>>,
+) {
+    if stats.hero != 0 {
+        return;
+    }
+    let Ok((pl, tf)) = player_q.single() else {
+        return;
+    };
+    if pl.shield_t <= 0.0 {
+        return;
+    }
+    let pos = tf.translation.truncate();
+    for (mut proj, mut ptf, mut sprite) in &mut proj_q {
+        if proj.from_player || (ptf.translation.truncate() - pos).length() > 24.0 {
+            continue;
+        }
+        proj.from_player = true;
+        proj.vel = -proj.vel * 1.3;
+        proj.damage = 14.0 * stats.damage_mult(&save.meta);
+        proj.life = 1.2;
+        proj.knockback = 60.0;
+        ptf.rotate_z(std::f32::consts::PI);
+        sprite.color = Color::srgb(1.0, 0.85, 0.3);
+    }
+}
+
+pub fn melee_step(
+    mut commands: Commands,
+    swings: Query<(Entity, &Swing)>,
+    enemy_q: Query<(Entity, &Transform, &Enemy), Without<Dying>>,
+    proj_q: Query<(Entity, &Projectile, &Transform)>,
+    mut hits: EventWriter<HitEnemyEvent>,
+    mut sfx: EventWriter<SfxEvent>,
+) {
+    for (se, swing) in &swings {
+        for (e, tf, en) in &enemy_q {
+            if !en.active {
+                continue;
+            }
+            let to = tf.translation.truncate() - swing.pos;
+            let dist = to.length();
+            if dist > SWING_REACH + en.radius {
+                continue;
+            }
+            // point-blank enemies are hit regardless of the aim
+            if dist > 8.0 + en.radius && to.normalize_or_zero().dot(swing.dir) < 0.25 {
+                continue;
+            }
+            hits.write(HitEnemyEvent {
+                target: e,
+                damage: swing.damage,
+                dir: to.normalize_or_zero(),
+                knockback: swing.knockback,
+                procs: true,
+            });
+            sfx.write(SfxEvent::new("hit"));
+        }
+        // the blade cuts enemy shots out of the air
+        for (pe, proj, tf) in &proj_q {
+            let to = tf.translation.truncate() - swing.pos;
+            if !proj.from_player
+                && to.length() < SWING_REACH
+                && to.normalize_or_zero().dot(swing.dir) > 0.2
+            {
+                commands.entity(pe).despawn();
+            }
+        }
+        commands.entity(se).despawn();
+    }
 }
 
 pub fn ability_hud(
@@ -298,7 +436,7 @@ pub fn spawn_pet(commands: &mut Commands, assets: &GameAssets, kind: usize, pos:
         def.char,
         pos + Vec2::new(-14.0, 0.0),
         Z_PLAYER - 0.2,
-        0.8,
+        1.0,
     ) {
         commands.entity(e).insert(Pet {
             kind,
@@ -347,7 +485,7 @@ pub fn pet_ai(
         let mut new = pos;
         if moving {
             let delta = dir * def.speed * dt;
-            new = if def.char == "bat" {
+            new = if def.char == "bat" || def.char == "ghost" {
                 pos + delta
             } else {
                 slide_move(&grid, pos, delta, 4.0)
@@ -364,9 +502,10 @@ pub fn pet_ai(
                 pet.attack_t = def.interval;
                 hits.write(HitEnemyEvent {
                     target: e,
-                    damage: def.damage * (1.0 + 0.1 * stats.floor as f32),
+                    damage: def.damage * (1.0 + 0.08 * stats.floor as f32),
                     dir,
                     knockback: 15.0,
+                    procs: false,
                 });
                 crate::anim::spawn_effect(
                     &mut commands,

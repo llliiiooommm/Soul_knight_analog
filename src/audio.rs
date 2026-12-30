@@ -1,7 +1,10 @@
 //! Sound events -> short synthesized WAV playback, volume from settings.
 
 use crate::assets::GameAssets;
+use crate::game::bosses::Boss;
+use crate::game::enemies::Enemy;
 use crate::save::SaveData;
+use crate::states::GameState;
 use bevy::audio::{AudioPlayer, AudioSource, PlaybackSettings, Volume};
 use bevy::prelude::*;
 
@@ -50,4 +53,53 @@ pub fn play_sfx(
             PlaybackSettings::DESPAWN.with_volume(Volume::Linear(vol)),
         ));
     }
+}
+
+/// which loop is playing now
+#[derive(Resource, Default)]
+pub struct Music {
+    track: &'static str,
+    volume: f32,
+    entity: Option<Entity>,
+}
+
+/// village, dungeon and boss loops, switched by game state
+pub fn music(
+    mut commands: Commands,
+    server: Res<AssetServer>,
+    state: Res<State<GameState>>,
+    save: Res<SaveData>,
+    bosses: Query<&Enemy, With<Boss>>,
+    mut current: ResMut<Music>,
+) {
+    let want = match state.get() {
+        GameState::Boot | GameState::Settings => return,
+        GameState::Playing | GameState::Paused | GameState::Upgrade => {
+            if bosses.iter().any(|b| b.active) {
+                "boss"
+            } else {
+                "dungeon"
+            }
+        }
+        GameState::Minecart => "boss",
+        _ => "village",
+    };
+    let volume = (save.settings.volume * 0.45).clamp(0.0, 1.0);
+    if want == current.track && (volume - current.volume).abs() < 0.01 {
+        return;
+    }
+    if let Some(e) = current.entity.take() {
+        commands.entity(e).despawn();
+    }
+    current.track = want;
+    current.volume = volume;
+    let track = server.load::<AudioSource>(format!("game/music/{want}.wav"));
+    current.entity = Some(
+        commands
+            .spawn((
+                AudioPlayer::<AudioSource>(track),
+                PlaybackSettings::LOOP.with_volume(Volume::Linear(volume)),
+            ))
+            .id(),
+    );
 }

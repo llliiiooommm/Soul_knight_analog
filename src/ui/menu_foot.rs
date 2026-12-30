@@ -25,7 +25,7 @@ pub fn footer(commands: &mut Commands, a: &GameAssets, m: Metrics) -> Entity {
     let controls = txt(
         commands,
         a,
-        "WASD ход · Мышь прицел · ЛКМ огонь · Space рывок · E действие · Q оружие · Esc пауза · F12 снимок",
+        "WASD ход · ЛКМ огонь · ПКМ умение · Space рывок · E действие · Q оружие · Esc пауза · F12 снимок",
         m.s(9.0),
         Color::srgb(0.78, 0.74, 0.66),
     );

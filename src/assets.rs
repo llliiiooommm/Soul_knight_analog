@@ -46,6 +46,12 @@ pub struct GameAssets {
     pub effects: HashMap<String, EffectSprite>,
     pub dungeon: TileSheet,
     pub cave: TileSheet,
+    pub nature: TileSheet,
+    // generated lighting textures (tools/gen_art.py)
+    pub glow: Handle<Image>,
+    pub shadow_n: Handle<Image>,
+    pub shadow_w: Handle<Image>,
+    pub vignette: Handle<Image>,
     pub icons: TileSheet,
     pub guns: Vec<Handle<Image>>,
     pub sfx: HashMap<String, Handle<AudioSource>>,
@@ -254,6 +260,52 @@ pub fn setup_assets(
         16,
         11,
     );
+    let nature = load_tilesheet(
+        &server,
+        &mut layouts,
+        "larchrow-pixel-tileset/Tilesheets/larchrow_tileset_16x16.png",
+        "larchrow-pixel-tileset/tile_index.csv",
+        16,
+        10,
+    );
+    // recoloured enemy and boss sheets share the frames of their base sprite
+    for (name, base) in [
+        ("pyro", "mage"),
+        ("assassin", "rogue"),
+        ("necro", "elder"),
+        ("sniper", "archer"),
+        ("priest", "villager"),
+        ("bomber", "rat"),
+        ("dark_slime", "slime"),
+        ("b_golem", "golem"),
+        ("b_queen", "spider"),
+        ("b_king", "skeleton"),
+        ("b_wolf", "wolf"),
+        ("b_arch", "mage"),
+    ] {
+        let mut sprite: CharSprite = chars[base].clone();
+        sprite.image = server.load(format!("game/chars/{name}.png"));
+        chars.insert(name.to_string(), sprite);
+    }
+    // the mimic is a chest tile that fights: register it like a character
+    let frames = |names: &[&str], fps: f32, looping: bool| Anim {
+        indices: names.iter().map(|n| dungeon.id(n)).collect(),
+        fps,
+        looping,
+    };
+    chars.insert(
+        "mimic".to_string(),
+        CharSprite {
+            image: dungeon.image.clone(),
+            layout: dungeon.layout.clone(),
+            anims: HashMap::from([
+                ("idle".to_string(), frames(&["mimic"], 1.0, true)),
+                ("move".to_string(), frames(&["mimic", "mimic_f1"], 6.0, true)),
+                ("hit".to_string(), frames(&["mimic_f1"], 8.0, false)),
+                ("death".to_string(), frames(&["mimic_f1"], 6.0, false)),
+            ]),
+        },
+    );
     let icons = load_icon_sheet(
         &server,
         &mut layouts,
@@ -288,6 +340,11 @@ pub fn setup_assets(
         effects,
         dungeon,
         cave,
+        nature,
+        glow: server.load("game/fx/glow.png"),
+        shadow_n: server.load("game/fx/shadow_n.png"),
+        shadow_w: server.load("game/fx/shadow_w.png"),
+        vignette: server.load("game/fx/vignette.png"),
         icons,
         guns,
         sfx,

@@ -116,8 +116,9 @@ fn left_column(commands: &mut Commands, a: &GameAssets, save: &SaveData, m: Metr
         ));
     }
     items.extend([
-        ("Новая игра", UiAction::NewRun, "sword.png", false, None),
+        ("Играть", UiAction::OpenVillage, "sword.png", false, None),
         ("Лавка", UiAction::OpenShop, "bag.png", false, None),
+        ("История", UiAction::OpenHistory, "skull.png", false, None),
         (
             "Достижения",
             UiAction::OpenAchievements,

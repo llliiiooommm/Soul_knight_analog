@@ -54,7 +54,7 @@ pub fn spawn_upgrade(
         let st = label(
             &mut commands,
             &assets,
-            &format!("Стаки: {}/{}", stacks, crate::game::progression::MAX_STACKS),
+            &format!("Стаки: {}/{}", stacks, crate::game::progression::max_stacks(id)),
             13.0,
             Color::srgb(0.7, 0.68, 0.62),
         );

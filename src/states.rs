@@ -15,6 +15,11 @@ pub enum GameState {
     Upgrade,
     Results,
     Achievements,
+    History,
+    Village,
+    Minecart,
+    Quests,
+    Bestiary,
 }
 
 #[derive(Resource, Default, Clone, Copy, PartialEq)]
@@ -49,6 +54,14 @@ pub struct UpgradeRoot;
 pub struct HudRoot;
 #[derive(Component)]
 pub struct AchievementsRoot;
+#[derive(Component)]
+pub struct HistoryRoot;
+#[derive(Component)]
+pub struct VillageRoot;
+#[derive(Component)]
+pub struct MineRoot;
+#[derive(Component)]
+pub struct CodexRoot;
 
 /// Despawn all entities with marker `T` (recursive by default in Bevy 0.16).
 pub fn despawn_with<T: Component>(mut commands: Commands, q: Query<Entity, With<T>>) {

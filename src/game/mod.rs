@@ -8,11 +8,17 @@ pub mod elites;
 pub mod enemies;
 pub mod extras;
 pub mod floor;
+pub mod hazards;
 pub mod heroes;
+pub mod juice;
+pub mod minecart;
 pub mod pickups;
 pub mod player;
 pub mod progression;
 pub mod projectiles;
+pub mod relics;
+pub mod scenery;
+pub mod village;
 pub mod weapons;
 
 use bevy::prelude::*;
@@ -32,6 +38,7 @@ pub struct DamagePlayerEvent {
 pub struct EnemyDiedEvent {
     pub room: usize,
     pub pos: Vec2,
+    pub def: usize,
 }
 
 #[derive(Event)]

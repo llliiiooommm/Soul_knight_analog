@@ -27,6 +27,20 @@ pub fn root(
         ))
         .id();
     super::menu_scene::secondary_hall(commands, r, a);
+    let vignette = commands
+        .spawn((
+            ImageNode::new(a.vignette.clone()),
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                top: Val::Px(0.0),
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                ..default()
+            },
+        ))
+        .id();
+    commands.entity(r).add_child(vignette);
     let head = ui_panel(
         commands,
         a,
