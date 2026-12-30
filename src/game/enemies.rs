@@ -341,6 +341,10 @@ pub struct MimicReveal {
     pub origin: Vec2,
 }
 
+/// Keeps body contact harmless until the mimic starts its first telegraphed dash.
+#[derive(Component)]
+pub struct MimicFirstAttackPending;
+
 /// total reveal time: shake -> transform -> ready (safe window)
 pub const MIMIC_REVEAL_TIME: f32 = 1.15;
 /// first lunge comes shortly after the reveal, never instantly
@@ -350,8 +354,15 @@ pub const DASHER_WINDUP: f32 = 0.4;
 /// golem stomp telegraph
 pub const HEAVY_WINDUP: f32 = 0.6;
 
-fn contact_allowed(behavior: Behavior, windup_t: f32, mimic_revealing: bool) -> bool {
-    !mimic_revealing && !(matches!(behavior, Behavior::Dasher { .. }) && windup_t > 0.0)
+fn contact_allowed(
+    behavior: Behavior,
+    windup_t: f32,
+    mimic_revealing: bool,
+    mimic_first_pending: bool,
+) -> bool {
+    !mimic_revealing
+        && !mimic_first_pending
+        && !(matches!(behavior, Behavior::Dasher { .. } | Behavior::Heavy) && windup_t > 0.0)
 }
 
 /// red aim line in the sniper style: shows the locked dash direction
@@ -491,6 +502,7 @@ pub fn enemy_ai(
             &mut Sprite,
             &mut Health,
             Option<&mut MimicReveal>,
+            Option<&MimicFirstAttackPending>,
         ),
         (
             Without<Dying>,
@@ -512,7 +524,19 @@ pub fn enemy_ai(
     let dt = time.delta_secs().min(0.05);
     // from the third act on, the old foes get new tricks
     let veteran = stats.floor >= 6;
-    for (entity, mut en, mut tf, mut st, mut kb, elite, mut sprite, mut hp, reveal) in &mut q {
+    for (
+        entity,
+        mut en,
+        mut tf,
+        mut st,
+        mut kb,
+        elite,
+        mut sprite,
+        mut hp,
+        reveal,
+        first_pending,
+    ) in &mut q
+    {
         let def = &ENEMY_DEFS[en.def];
         let mut pos = tf.translation.truncate();
         let to_player = pp - pos;
@@ -528,6 +552,7 @@ pub fn enemy_ai(
             continue;
         }
         let mimic_revealing = reveal.is_some();
+        let mimic_first_pending = first_pending.is_some();
         // a freshly revealed mimic shakes, transforms and gets ready: it is
         // harmless during this window and its first lunge is delayed
         if let Some(mut rv) = reveal {
@@ -669,6 +694,9 @@ pub fn enemy_ai(
                     }
                     if en.windup_t <= 0.0 {
                         en.dash_t = 0.3;
+                        if mimic_first_pending {
+                            commands.entity(entity).remove::<MimicFirstAttackPending>();
+                        }
                         crate::anim::spawn_effect(
                             &mut commands,
                             &assets,
@@ -974,8 +1002,12 @@ pub fn enemy_ai(
                 Color::srgb(def.tint[0], def.tint[1], def.tint[2])
             };
         }
-        if contact_allowed(def.behavior, en.windup_t, mimic_revealing)
-            && dist < en.radius + PLAYER_RADIUS + 1.0
+        if contact_allowed(
+            def.behavior,
+            en.windup_t,
+            mimic_revealing,
+            mimic_first_pending,
+        ) && dist < en.radius + PLAYER_RADIUS + 1.0
         {
             dmg.write(DamagePlayerEvent {
                 amount: en.contact,
@@ -1179,13 +1211,33 @@ mod tests {
         assert!(!contact_allowed(
             Behavior::Dasher { interval: 1.0 },
             DASHER_WINDUP,
+            false,
             false
         ));
         assert!(contact_allowed(
             Behavior::Dasher { interval: 1.0 },
             0.0,
+            false,
             false
         ));
-        assert!(!contact_allowed(Behavior::Heavy, 0.0, true));
+        assert!(!contact_allowed(Behavior::Heavy, 0.0, true, false));
+    }
+
+    #[test]
+    fn mimic_contact_is_safe_after_reveal_until_first_dash_starts() {
+        let mimic = Behavior::Dasher { interval: 1.0 };
+        assert!(!contact_allowed(mimic, 0.0, false, true));
+        assert!(contact_allowed(mimic, 0.0, false, false));
+    }
+
+    #[test]
+    fn heavy_contact_is_safe_during_stomp_windup() {
+        assert!(!contact_allowed(
+            Behavior::Heavy,
+            HEAVY_WINDUP,
+            false,
+            false
+        ));
+        assert!(contact_allowed(Behavior::Heavy, 0.0, false, false));
     }
 }

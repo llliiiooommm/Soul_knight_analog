@@ -102,9 +102,19 @@ pub struct Obelisk;
 #[derive(Component)]
 pub struct DealCard;
 
+fn deal_card_plan(near: bool, accepted: bool, existing: usize) -> (bool, usize) {
+    let target = usize::from(near && !accepted);
+    (existing < target, existing.saturating_sub(target))
+}
+
 /// ids stored in `opened_chests` so freed prisoners stay free
 const CAGE_ID: usize = 3000;
 const SECRET_ID: usize = 4000;
+
+/// A deal can only be offered when there is a later floor to pay its relic.
+fn can_offer_cursed_deal(floor: u8) -> bool {
+    floor.saturating_add(2) < TOTAL_FLOORS
+}
 
 fn icon_sprite(assets: &GameAssets, name: &str) -> Sprite {
     let (image, atlas) = assets.icon_atlas(name);
@@ -537,12 +547,14 @@ pub fn break_cracked(
     mut sfx: EventWriter<SfxEvent>,
 ) {
     let blasts: Vec<(Vec2, f32)> = explosions.read().map(|e| (e.pos, e.radius)).collect();
+    let mut broke_secret = false;
     for (e, tf) in &cracked {
         let pos = tf.translation.truncate();
         if !blasts.iter().any(|(p, r)| (*p - pos).length() < r + 10.0) {
             continue;
         }
         commands.entity(e).despawn();
+        broke_secret = true;
         save.meta.secrets += 1;
         let room = state
             .layout
@@ -568,6 +580,9 @@ pub fn break_cracked(
         );
         sfx.write(SfxEvent::new("chest_open"));
     }
+    if broke_secret {
+        crate::run::checkpoint(&mut save, &stats, &state, stats.pos);
+    }
 }
 
 /// free prisoners after the room is safe, and strike cursed deals
@@ -586,14 +601,23 @@ pub fn interact_extras(
     mut hint: ResMut<HudHint>,
     mut sfx: EventWriter<SfxEvent>,
 ) {
-    // the terms card lives only while the player is at an unaccepted obelisk
-    for e in &cards {
-        commands.entity(e).despawn();
-    }
     let Ok(player) = player_q.single() else {
+        for e in &cards {
+            commands.entity(e).despawn();
+        }
         return;
     };
     let pp = player.translation.truncate();
+    let near_deal = obelisks
+        .iter()
+        .any(|(_, tf)| (tf.translation.truncate() - pp).length() <= 22.0);
+    let mut card_entities: Vec<Entity> = cards.iter().collect();
+    card_entities.sort_by_key(|e| e.index());
+    let (need_card, remove_count) =
+        deal_card_plan(near_deal, stats.deal || stats.cursed, card_entities.len());
+    for e in card_entities.iter().take(remove_count) {
+        commands.entity(*e).despawn();
+    }
     for (e, cage, tf) in &cages {
         if (tf.translation.truncate() - pp).length() > 24.0 {
             continue;
@@ -631,46 +655,51 @@ pub fn interact_extras(
         }
         hint.0 = "E — принять проклятие (условия ниже)".to_string();
         // exact deal terms, shown BEFORE the player commits
-        let card = ui_panel(
-            &mut commands,
-            &assets,
-            Node {
-                position_type: PositionType::Absolute,
-                bottom: Val::Px(crate::config::HUD_RESERVE_BOTTOM + 10.0),
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                ..default()
-            },
-            false,
-        );
-        let lines = [
-            (
-                "Сделка сейчас; проклятие начнётся со следующего этажа:",
-                TEXT_GOLD,
-            ),
-            ("· обычные враги двигаются на 25% быстрее", TEXT_MAIN),
-            ("· базовый входящий урон игроку +1 до брони", TEXT_MAIN),
-            ("· обычные враги дают вдвое больше монет", TEXT_MAIN),
-            (
-                "· после зачистки этажа с проклятием на следующем",
-                TEXT_MAIN,
-            ),
-            (
-                "  этаже появится случайная ещё доступная реликвия",
-                TEXT_MAIN,
-            ),
-        ];
-        let mut rows = vec![];
-        for (text, color) in lines {
-            let l = label(&mut commands, &assets, text, 13.0, color);
-            rows.push(l);
+        if need_card && !keys.just_pressed(keymap.interact) {
+            let card = ui_panel(
+                &mut commands,
+                &assets,
+                Node {
+                    position_type: PositionType::Absolute,
+                    bottom: Val::Px(crate::config::HUD_RESERVE_BOTTOM + 10.0),
+                    width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                false,
+            );
+            let lines = [
+                (
+                    "Сделка сейчас; проклятие начнётся со следующего этажа:",
+                    TEXT_GOLD,
+                ),
+                ("· обычные враги двигаются на 25% быстрее", TEXT_MAIN),
+                ("· базовый входящий урон игроку +1 до брони", TEXT_MAIN),
+                ("· обычные враги дают вдвое больше монет", TEXT_MAIN),
+                (
+                    "· после зачистки этажа с проклятием на следующем",
+                    TEXT_MAIN,
+                ),
+                (
+                    "  этаже появится случайная ещё доступная реликвия",
+                    TEXT_MAIN,
+                ),
+            ];
+            let mut rows = vec![];
+            for (text, color) in lines {
+                let l = label(&mut commands, &assets, text, 13.0, color);
+                rows.push(l);
+            }
+            commands.entity(card).insert(DealCard);
+            commands.entity(card).add_children(&rows);
         }
-        commands.entity(card).insert(DealCard);
-        commands.entity(card).add_children(&rows);
         if keys.just_pressed(keymap.interact) {
             stats.deal = true;
             save.meta.deals += 1;
+            for card in &card_entities {
+                commands.entity(*card).despawn();
+            }
             spawn_popup(
                 &mut commands,
                 &assets,
@@ -692,12 +721,33 @@ pub fn spawn_obelisk(
     portals: Query<&Transform, Added<Portal>>,
 ) {
     for tf in &portals {
-        if stats.floor + 1 >= TOTAL_FLOORS {
+        if !can_offer_cursed_deal(stats.floor) {
             continue;
         }
         let pos = tf.translation.truncate() + Vec2::new(-44.0, 0.0);
         let e = tile(&mut commands, &assets, "altar_skull", pos, Z_PICKUP);
         commands.entity(e).insert(Obelisk);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cursed_deal_is_hidden_when_its_relic_floor_does_not_exist() {
+        assert!(can_offer_cursed_deal(TOTAL_FLOORS - 3));
+        assert!(!can_offer_cursed_deal(TOTAL_FLOORS - 2));
+        assert!(!can_offer_cursed_deal(TOTAL_FLOORS - 1));
+    }
+
+    #[test]
+    fn deal_card_is_created_once_and_removed_outside_or_after_acceptance() {
+        assert_eq!(deal_card_plan(true, false, 0), (true, 0));
+        assert_eq!(deal_card_plan(true, false, 1), (false, 0));
+        assert_eq!(deal_card_plan(true, false, 3), (false, 2));
+        assert_eq!(deal_card_plan(false, false, 1), (false, 1));
+        assert_eq!(deal_card_plan(true, true, 1), (false, 1));
     }
 }
 

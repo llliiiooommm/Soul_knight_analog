@@ -581,6 +581,12 @@ pub fn handle_actions(
             UiAction::CancelToMenu => pause_confirm.0 = false,
             UiAction::ToggleMinimap => minimap.collapsed = !minimap.collapsed,
             UiAction::Quit => {
+                crate::run::checkpoint_if_active(
+                    &mut save,
+                    stats.as_deref(),
+                    floor.as_deref(),
+                    stats.as_ref().and_then(|s| s.pos),
+                );
                 exit.write(AppExit::Success);
             }
             UiAction::VolDown => {

@@ -19,6 +19,15 @@ OUTPUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "release"
 DEST = OUTPUT / "assets"
 
 
+def prepare_destination(destination: Path) -> None:
+    """Replace only the generated runtime assets tree, preserving release files."""
+    if destination.is_symlink() or destination.is_file():
+        destination.unlink()
+    elif destination.exists():
+        shutil.rmtree(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+
+
 def copy_file(relative: str) -> None:
     source = SOURCE / relative
     target = DEST / relative
@@ -46,6 +55,7 @@ def copy_runtime_directory(relative: str, suffixes: set[str] | None = None) -> N
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    prepare_destination(DEST)
     copy_file("Public_Pixel_Font_1_24/PublicPixel.ttf")
     copy_file("Public_Pixel_Font_1_24/License.txt")
     copy_json_sheets(

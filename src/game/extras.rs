@@ -174,6 +174,8 @@ pub fn stall_interact(
     keys: Res<ButtonInput<KeyCode>>,
     keymap: Res<KeyMap>,
     mut stats: ResMut<RunStats>,
+    mut save: ResMut<crate::save::SaveData>,
+    floor: Res<FloorState>,
     mut commands: Commands,
     assets: Res<GameAssets>,
     player_q: Query<&Transform, With<Player>>,
@@ -230,6 +232,7 @@ pub fn stall_interact(
     stats.coins -= item.price;
     stats.opened_chests.push(STALL_ID + item.slot);
     commands.entity(e).despawn();
+    crate::run::checkpoint(&mut save, &stats, &floor, Some(pp));
     sfx.write(SfxEvent::new("coin"));
 }
 
@@ -238,6 +241,8 @@ pub fn altar_interact(
     keys: Res<ButtonInput<KeyCode>>,
     keymap: Res<KeyMap>,
     mut stats: ResMut<RunStats>,
+    mut save: ResMut<crate::save::SaveData>,
+    floor: Res<FloorState>,
     player_q: Query<&Transform, With<Player>>,
     altars: Query<(&Altar, &Transform)>,
     mut hint: ResMut<HudHint>,
@@ -264,6 +269,7 @@ pub fn altar_interact(
                 stats.opened_chests.push(id);
                 offer.write(OfferUpgradeEvent);
                 sfx.write(SfxEvent::new("hurt"));
+                crate::run::checkpoint(&mut save, &stats, &floor, Some(pp));
             }
         }
     }

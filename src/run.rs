@@ -346,6 +346,20 @@ pub fn checkpoint(
     save::persist(save);
 }
 
+/// Persist a checkpoint only when both active-run resources exist.
+pub fn checkpoint_if_active(
+    save: &mut SaveData,
+    stats: Option<&RunStats>,
+    floor: Option<&crate::game::floor::FloorState>,
+    player_pos: Option<Vec2>,
+) -> bool {
+    let (Some(stats), Some(floor)) = (stats, floor) else {
+        return false;
+    };
+    checkpoint(save, stats, floor, player_pos.or(stats.pos));
+    true
+}
+
 /// Keep the latest safe player position available to menu checkpointing.
 pub fn record_player_position(
     player: Query<&Transform, With<crate::game::player::Player>>,
@@ -543,7 +557,7 @@ mod tests {
     fn checkpoint_keeps_position_and_cleared_rooms() {
         let mut save = SaveData::default();
         let mut stats = RunStats::new(7, &save.meta, 2);
-        stats.opened_chests.push(3001); // freed prisoner marker
+        stats.opened_chests.extend([2, 1001, 2003, 4004, 3001]);
         let mut floor = crate::game::floor::FloorState {
             layout: crate::game::dungeon::generate(7),
             tracker: Default::default(),
@@ -565,9 +579,21 @@ mod tests {
         let snap = loaded.run.unwrap();
         assert_eq!(snap.pos, Some([123.0, -45.0]));
         assert!(snap.cleared.contains(&2));
-        assert!(snap.opened_chests.contains(&3001));
+        for marker in [2, 1001, 2003, 4004, 3001] {
+            assert!(
+                snap.opened_chests.contains(&marker),
+                "missing marker {marker}"
+            );
+        }
         let back = RunStats::from_snapshot(&snap);
         assert_eq!(back.pos, Some(pos));
         let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn active_checkpoint_is_skipped_without_a_run_or_floor() {
+        let mut save = SaveData::default();
+        assert!(!checkpoint_if_active(&mut save, None, None, None));
+        assert!(save.run.is_none());
     }
 }

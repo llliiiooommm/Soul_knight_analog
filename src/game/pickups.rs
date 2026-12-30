@@ -290,10 +290,13 @@ pub fn interact(
     weapon_q: Query<(Entity, &WeaponPickup, &Transform)>,
     portal_q: Query<&Transform, With<Portal>>,
     mut hint: ResMut<HudHint>,
-    mut sfx: EventWriter<SfxEvent>,
-    mut next_floor: EventWriter<NextFloorEvent>,
-    mut offer: EventWriter<OfferUpgradeEvent>,
+    mut events: ParamSet<(
+        EventWriter<SfxEvent>,
+        EventWriter<NextFloorEvent>,
+        EventWriter<OfferUpgradeEvent>,
+    )>,
     mut grid: ResMut<FloorGrid>,
+    floor: Res<crate::game::floor::FloorState>,
 ) {
     hint.0.clear();
     let Ok(player) = player_q.single() else {
@@ -358,6 +361,7 @@ pub fn interact(
                                     t: 0.0,
                                     origin: mimic_pos,
                                 },
+                                crate::game::enemies::MimicFirstAttackPending,
                                 crate::game::floor::RoomKill(chest.room),
                             ));
                             crate::anim::spawn_effect(
@@ -370,7 +374,8 @@ pub fn interact(
                                 Color::WHITE,
                             );
                             commands.entity(e).despawn();
-                            sfx.write(SfxEvent::new("boss_roar"));
+                            crate::run::checkpoint(&mut save, &stats, &floor, Some(pp));
+                            events.p0().write(SfxEvent::new("boss_roar"));
                             return;
                         }
                         // Keep the opened chest's collision and normal payout
@@ -390,9 +395,10 @@ pub fn interact(
                         spawn_weapon_pickup(&mut commands, &assets, pos + Vec2::new(-12.0, 6.0), w);
                     }
                     if chest.kind == 2 {
-                        offer.write(OfferUpgradeEvent);
+                        events.p2().write(OfferUpgradeEvent);
                     }
-                    sfx.write(SfxEvent::new("chest_open"));
+                    crate::run::checkpoint(&mut save, &stats, &floor, Some(pp));
+                    events.p0().write(SfxEvent::new("chest_open"));
                 }
             }
         }
@@ -412,15 +418,15 @@ pub fn interact(
                             spawn_weapon_pickup(&mut commands, &assets, p + pos, old);
                         }
                     }
-                    sfx.write(SfxEvent::new("click"));
+                    events.p0().write(SfxEvent::new("click"));
                 }
             }
         }
         _ => {
             hint.0 = "E — спуститься глубже".to_string();
             if pressed {
-                sfx.write(SfxEvent::new("stairs"));
-                next_floor.write(NextFloorEvent);
+                events.p0().write(SfxEvent::new("stairs"));
+                events.p1().write(NextFloorEvent);
             }
         }
     }

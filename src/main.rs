@@ -147,6 +147,7 @@ fn main() {
                     ..default()
                 })
                 .set(WindowPlugin {
+                    close_when_requested: false,
                     primary_window: Some(Window {
                         title: config::GAME_TITLE.to_string(),
                         resolution: (w, h).into(),
@@ -370,6 +371,7 @@ fn main() {
                 )
                     .chain(),
                 esc_and_confirm,
+                checkpoint_on_window_close,
                 screenshot_key,
                 dev_quit,
                 (
@@ -414,25 +416,31 @@ fn main() {
                 )
                     .chain(),
                 (
-                    game::floor::tile_anims,
-                    game::pickups::coin_magnet,
-                    game::pickups::heart_pickup,
-                    game::pickups::weapon_bob,
-                    game::pickups::interact,
-                    game::extras::stall_interact,
-                    game::extras::altar_interact,
-                    game::camera::follow_camera,
-                    game::camera::apply_shake,
-                    run::on_enemy_died,
-                    run::on_boss_died,
-                    run::record_player_position,
-                    run::offer_upgrade,
-                    run::next_floor,
-                    run::run_ended,
-                    ui::hud::update_hud,
-                    ui::hud::build_minimap,
-                    ui::hud::update_minimap,
-                    game::heroes::ability_hud,
+                    (
+                        game::floor::tile_anims,
+                        game::pickups::coin_magnet,
+                        game::pickups::heart_pickup,
+                        game::pickups::weapon_bob,
+                        game::pickups::interact,
+                        game::extras::stall_interact,
+                        game::extras::altar_interact,
+                    )
+                        .chain(),
+                    (
+                        game::camera::follow_camera,
+                        game::camera::apply_shake,
+                        run::on_enemy_died,
+                        run::on_boss_died,
+                        run::record_player_position,
+                        run::offer_upgrade,
+                        run::next_floor,
+                        run::run_ended,
+                        ui::hud::update_hud,
+                        ui::hud::build_minimap,
+                        ui::hud::update_minimap,
+                        game::heroes::ability_hud,
+                    )
+                        .chain(),
                 )
                     .chain(),
                 (
@@ -597,6 +605,22 @@ fn screenshot_key(
             .observe(save_to_disk(path.clone()));
         info!("screenshot -> {path}");
     }
+}
+
+fn checkpoint_on_window_close(
+    mut requested: EventReader<bevy::window::WindowCloseRequested>,
+    mut save: ResMut<save::SaveData>,
+    stats: Option<Res<game::progression::RunStats>>,
+    floor: Option<Res<game::floor::FloorState>>,
+    player: Query<&Transform, With<game::player::Player>>,
+    mut exit: EventWriter<AppExit>,
+) {
+    if requested.read().next().is_none() {
+        return;
+    }
+    let player_pos = player.single().ok().map(|tf| tf.translation.truncate());
+    run::checkpoint_if_active(&mut save, stats.as_deref(), floor.as_deref(), player_pos);
+    exit.write(AppExit::Success);
 }
 
 fn dev_quit(time: Res<Time<Real>>, mut dev: ResMut<DevMode>, mut exit: EventWriter<AppExit>) {
