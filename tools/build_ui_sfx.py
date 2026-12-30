@@ -4,6 +4,7 @@
 - Composites 9-slice panel / button / bar textures from free_rpg_ui_kit_base.
 - Copies selected UI icons and GTORAVERSE achievement icons under short names.
 - Converts selected Lo-Fi Lo-Fantasy OGG sfx to 16-bit 44.1 kHz WAV.
+- Uses one CC0 magic-shot effect for ranged enemy fire instead of a melee slash.
 Original pack files are never modified.
 """
 import os
@@ -141,7 +142,6 @@ SFX_MAP = {
     "hurt": (MC, "DSGNImpt-MELEE_Hit Taken 05"),
     "enemy_die": (MC, "DSGNMisc-COMBAT_Enemy Defeated 01"),
     "dash": (MC, "DSGNMisc-MELEE_Dodge Woosh"),
-    "enemy_shoot": (MC, "DSGNMisc-MELEE_Sword Slash 01"),
     "shoot_magic": (MC, "MAGSpel-MAGIC_Fireball Cast 01"),
     "explosion": (MC, "MAGSpel-MAGIC_Fireball Impact 02"),
     "boss_roar": (MC, "DSGNStngr_Combat Start 01"),
@@ -166,5 +166,31 @@ for event, (folder, base) in SFX_MAP.items():
          "-ac", "1", "-ar", "44100", "-sample_fmt", "s16", dst],
         check=True,
     )
-print("sfx", len(SFX_MAP))
+
+# The old Lo-Fi mapping used a sword slash for all ranged enemy shots. Use a
+# short, generic RPG magic projectile from the local CC0 collection instead.
+subprocess.run(
+    [
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        os.path.join(
+            A,
+            "800-game-sound-effects",
+            "07_magic_spells",
+            "magic_48kHz_16bit_0.7s_07_s35.wav",
+        ),
+        "-ac",
+        "1",
+        "-ar",
+        "44100",
+        "-sample_fmt",
+        "s16",
+        os.path.join(SFX_OUT, "enemy_shoot.wav"),
+    ],
+    check=True,
+)
+print("sfx", len(SFX_MAP) + 1)
 print("done")

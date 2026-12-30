@@ -5,9 +5,9 @@ use crate::assets::GameAssets;
 use crate::audio::SfxEvent;
 use crate::config::*;
 use crate::game::dungeon::{self, Cell, Layout, RoomKind, RoomTracker};
-use crate::game::progression::RunStats;
 use crate::game::elites::{self, EliteKind};
 use crate::game::extras::Altar;
+use crate::game::progression::RunStats;
 use crate::game::{bosses, enemies, pickups, DamagePlayerEvent, EnemyDiedEvent};
 use crate::states::{FloorEntity, RunEntity};
 use bevy::prelude::*;
@@ -497,7 +497,12 @@ fn obstacle_pattern(pattern: u32, rng: &mut StdRng) -> Vec<(i32, i32)> {
         }
         // corner nooks
         5 => {
-            for (x, y, dx, dy) in [(2, 2, 1, 1), (16, 2, -1, 1), (2, 10, 1, -1), (16, 10, -1, -1)] {
+            for (x, y, dx, dy) in [
+                (2, 2, 1, 1),
+                (16, 2, -1, 1),
+                (2, 10, 1, -1),
+                (16, 10, -1, -1),
+            ] {
                 v.push((x, y));
                 v.push((x + dx, y));
                 v.push((x + 2 * dx, y));
@@ -546,7 +551,7 @@ fn spawn_group(
                 .iter()
                 .skip(1)
                 .all(|d| (t.0 - d.0).abs() + (t.1 - d.1).abs() >= 5)
-                && avoid.map_or(true, |p| (dungeon::tile_center(t.0, t.1) - p).length() > 64.0)
+                && avoid.is_none_or(|p| (dungeon::tile_center(t.0, t.1) - p).length() > 64.0)
         })
         .collect();
     if cand.is_empty() {
@@ -563,15 +568,22 @@ fn spawn_group(
         }
         *counts.entry(def).or_insert(0) += 1;
         let pos = dungeon::tile_center(tx, ty);
-        let enemy =
-            enemies::spawn_enemy(commands, assets, def, pos, room.id, floor, rng, active);
+        let enemy = enemies::spawn_enemy(commands, assets, def, pos, room.id, floor, rng, active);
         if let Some(kind) = elites::roll_elite(rng, floor, def, elites_in_room) {
             elites::make_elite(commands, enemy, kind, floor);
             elites_in_room += 1;
         }
         // reinforcements arrive with a puff of smoke
         if active {
-            crate::anim::spawn_effect(commands, assets, "smoke_puff", "puff", pos, 1.2, Color::WHITE);
+            crate::anim::spawn_effect(
+                commands,
+                assets,
+                "smoke_puff",
+                "puff",
+                pos,
+                1.2,
+                Color::WHITE,
+            );
         }
     }
     count
@@ -698,8 +710,7 @@ fn spawn_room_contents(
                             break;
                         }
                         let (tx, ty) = cand[rng.gen_range(0..cand.len())];
-                        let e =
-                            tile_sprite(commands, &assets.dungeon, base, tx, ty, Z_DECAL + 0.1);
+                        let e = tile_sprite(commands, &assets.dungeon, base, tx, ty, Z_DECAL + 0.1);
                         commands.entity(e).insert(SpikeTrap {
                             t: rng.gen_range(0.0..2.6),
                             pos: dungeon::tile_center(tx, ty),

@@ -1,140 +1,53 @@
-# Gunpowder Crypt («Пороховая крипта»)
+# Gunpowder Crypt
 
-2D top-down action roguelite / dungeon shooter на **Rust + Bevy**, вдохновлённый
-жанровым циклом Soul Knight (без использования её защищённых материалов).
-Процедурные подземелья, 15 этажей, боссы, достижения, миникарта, пауза, сохранения.
+**Gunpowder Crypt** is a top-down action roguelite dungeon shooter built with
+Rust and Bevy. It has a 15-floor campaign, procedural rooms, bosses, four heroes,
+weapon progression, achievements, a minimap and persistent runs.
 
-A 2D top-down action roguelite / dungeon shooter in **Rust + Bevy**, inspired by
-Soul Knight's genre loop (no protected Soul Knight material is used).
-Procedural dungeons, 15 floors, bosses, achievements, minimap, pause, saves.
+![Main menu](docs/screenshots/menu.png)
+![Gameplay](docs/screenshots/gameplay_start.png)
 
-![menu](docs/screenshots/menu.png)
-![gameplay](docs/screenshots/gameplay_start.png)
+## Features
 
----
+- 15 floors in five acts, with a boss at the end of each act.
+- Three dungeon biomes, connected procedural rooms and a floor minimap.
+- 14 weapons, 19 enemy types, five bosses, traps, chests and upgrades.
+- Four playable heroes, dash invulnerability, two weapon slots and mouse aiming.
+- Dash and heavy attacks show a brief warning before they become dangerous; mimics reveal themselves before dealing contact damage.
+- Pixel-art sprites and frame metadata from the local Larchrow packs; nearest-neighbor sampling.
+- Menu, town/shop, dungeon, combat and boss music; dungeon ambience; separate saved volume controls for master, music, SFX, ambience and UI.
+- Save data in the XDG data directory. Existing save files remain readable; new audio fields get defaults.
 
-## RU — Русский
+## Controls
 
-### Возможности
-- **15 проходимых этажей**: 5 актов по 3 этажа, босс в конце каждого акта; экран победы после 15-го.
-- **3 биома**, меняющихся по актам: Катакомбы (dungeon), Пещеры (village/cave),
-  Крипта (crypt/castle). Разный состав врагов, ловушек и декора.
-- **Процедурная генерация**: 8–10 связных комнат на этаж, seed воспроизводим,
-  BFS-проверка связности и достижимости босса, fallback-планировка.
-- **Миникарта** в левом верхнем углу: весь этаж (комнаты/коридоры/двери), маркер
-  игрока, подсветка текущей комнаты, посещённые/непосещённые комнаты; сворачивается
-  клавишей `M` или кнопкой; обновляется при смене этажа.
-- **Бой**: 14 видов оружия, включая лук и клинок ближнего боя; снаряды с
-  hit-once/пробитием/AoE, криты, отбрасывание.
-  Удерживаемое оружие отображается на 15% меньше (масштаб 0.85).
-- **Враги**: 19 типов, новые открываются с глубиной, + 5 боссов со своими атаками и второй фазой.
-- **Игрок**: WASD, прицел мышью, ЛКМ огонь, рывок Space (i-frames), 2 слота оружия.
-- **Пауза**: кнопка в HUD и `Esc`; полная остановка симуляции; меню паузы —
-  Продолжить / Настройки / В главное меню (с подтверждением и сохранением забега).
-- **Достижения**: 16 штук с иконками GTORAVERSE, прогрессом, тостами и звуком;
-  экран «Достижения» и панель «Недавно получено» в главном меню; сохраняются.
-- **Прогрессия**: монеты, сундуки, сердца, 10 улучшений забега (выбор 1 из 3),
-  3 постоянных улучшения за монеты банка.
-- **Камера**: плавно следует за игроком, слегка приподнята (персонаж ниже центра),
-  pixel-perfect (nearest, целочисленный зум); zoom не меняется смещением.
-- **Сохранения**: XDG, версия 2 с миграцией v1, устойчивость к повреждениям.
-- **Звук**: пак Lo-Fi Lo-Fantasy (CC0) + оригинальный синтез; троттлинг повторов.
-- **Шрифт**: Public Pixel Font (CC0) с полной кириллицей включая Ё/ё.
-- **UI**: Free RPG UI Kit (chunkcraft) — панели, кнопки, бары, иконки.
-
-### Управление
-| Действие | Клавиша |
-|---|---|
-| Движение | WASD |
-| Прицел / Огонь | Мышь / ЛКМ |
-| Рывок | Space |
-| Взаимодействие | E |
-| Смена оружия | Q / колесо |
-| Пауза | Esc или кнопка «II» |
-| Миникарта свернуть | M |
-| Подтверждение в меню | Enter / ЛКМ |
-| Скриншот | F12 |
-
-### Запуск одной командой
-```bash
-./Copy_soul_knight
-```
-Launcher сам соберёт release при отсутствии/устаревании бинарника и запустит игру
-из любой директории. Аргументы передаются игре (`--seed N`, `--auto`, `--floor N`,
-`--quit-after S`).
-
-### Сборка и проверки
-```bash
-cargo build --release
-cargo fmt --all -- --check
-cargo check
-cargo test
-cargo clippy --all-targets --all-features -- -D warnings
-```
-
-### Сохранения
-`$XDG_DATA_HOME/gunpowder_crypt/save.json` (или `~/.local/share/gunpowder_crypt/`).
-Формат версии 2; старые v1 мигрируют без потери прогресса.
-
-### Структура
-`src/` (game/, ui/, achievements, save, run, assets, anim, audio, config, states),
-`assets/` (паки + производные `game/ui`, `game/ach`, `game/sfx`, `game/guns`),
-`tools/` (генерация производных ассетов), `docs/screenshots/`.
-
----
-
-## EN — English
-
-### Features
-- **15 playable campaign floors** in five acts of three; a boss closes every act;
-  victory screen after floor 15.
-- **3 biomes** changing per act: Catacombs (dungeon), Caves (village/cave),
-  Crypt (crypt/castle), each with distinct enemies, traps and decor.
-- **Procedural generation**: 8–10 connected rooms per floor, reproducible seed,
-  BFS connectivity / boss-reachability validation, fallback layout.
-- **Minimap** (top-left): whole floor (rooms / corridors / doors), player marker,
-  current-room highlight, visited vs unvisited rooms; collapse with `M` or button;
-  refreshes on floor change.
-- **Combat**: 14 weapons including a bow and a melee blade; projectiles with
-  hit-once / pierce / AoE, crits, knockback.
-  Held weapons render 15% smaller (scale 0.85).
-- **Enemies**: 19 types unlocked by depth + 5 bosses with their own attack sets.
-- **Player**: WASD, mouse aim, LMB fire, Space dash (i-frames), 2 weapon slots.
-- **Pause**: HUD button and `Esc`; full simulation stop; pause menu offers
-  Resume / Settings / Main menu (with confirmation + run snapshot).
-- **Achievements**: 16 with GTORAVERSE icons, progress, toasts and sound;
-  Achievements screen and "Recent" panel in the main menu; persisted.
-- **Progression**: coins, chests, hearts, 10 run upgrades (pick 1 of 3),
-  3 permanent upgrades bought with banked coins.
-- **Camera**: smooth follow, slightly raised framing (player below centre),
-  pixel-perfect (nearest, integer zoom); the offset does not change zoom.
-- **Saves**: XDG, version 2 with v1 migration, corruption-safe.
-- **Audio**: Lo-Fi Lo-Fantasy pack (CC0) + original synthesis; repeat throttling.
-- **Font**: Public Pixel Font (CC0) with full Cyrillic incl. Ё/ё.
-- **UI**: Free RPG UI Kit (chunkcraft) panels, buttons, bars, icons.
-
-### Controls
 | Action | Key |
 |---|---|
 | Move | WASD |
-| Aim / Fire | Mouse / LMB |
+| Aim / fire | Mouse / left button |
+| Hero ability | F or right mouse button |
 | Dash | Space |
 | Interact | E |
-| Swap weapon | Q / wheel |
-| Pause | Esc or "II" button |
+| Swap weapon | Q / mouse wheel |
+| Pause | Esc or the HUD button |
 | Toggle minimap | M |
-| Confirm in menus | Enter / LMB |
-| Screenshot | F12 |
+| Confirm menu choice | Enter / left button |
+| Save screenshot | F12 |
 
-### One-command launch
+## Run from the repository
+
 ```bash
 ./Copy_soul_knight
 ```
-The launcher builds release if the binary is missing/stale and runs the game from
-any directory; CLI args are forwarded (`--seed N`, `--auto`, `--floor N`,
-`--quit-after S`).
 
-### Build & checks
+The launcher builds the release executable if needed and works from any current
+directory. It forwards game arguments such as `--seed N`, `--auto`, `--floor N`
+and `--quit-after S`.
+
+## Build and verify
+
+Requirements: Linux x86_64, Rust stable, ALSA development libraries and working
+graphics drivers. Bevy 0.16 uses the `wav` and `vorbis` audio decoders.
+
 ```bash
 cargo build --release
 cargo fmt --all -- --check
@@ -143,70 +56,104 @@ cargo test
 cargo clippy --all-targets --all-features -- -D warnings
 ```
 
-### Saves
-`$XDG_DATA_HOME/gunpowder_crypt/save.json` (fallback `~/.local/share/gunpowder_crypt/`).
-Version 2; old v1 saves migrate without losing progress.
+Create a curated Linux folder with the executable and only the runtime assets:
 
-### Requirements
-Linux x86_64, Rust stable (tested 1.100), Bevy 0.16 system deps
-(alsa-lib, libudev, Vulkan drivers). On Arch/Garuda these are usually present.
+```bash
+python3 tools/package_linux.py
+```
+
+The package script keeps the full downloaded packs out of the bundle, includes
+only files loaded at runtime, and writes license notices beside the executable.
+The launcher inside the package resolves the sibling `assets/` directory, so it
+does not depend on the caller’s working directory.
+
+## Saves and settings
+
+Saves live at `$XDG_DATA_HOME/gunpowder_crypt/save.json`, falling back to
+`~/.local/share/gunpowder_crypt/save.json`. Audio sliders save immediately.
+Save schema version 2 already supplied defaults for new settings fields, so no
+version bump or save deletion is required.
+
+## Assets and credits
+
+The runtime uses Larchrow’s character, dungeon, cave, effects and icon packs;
+AystarGames’ CC0 weapon sheet; GTORAVERSE achievement icons; the chunkcraft UI
+kit; GGBot’s Public Pixel Font; Chris Lucas / oGnomo’s CC0 fantasy SFX; cattus’
+royalty-free music; and CC0 projectile and dungeon ambience effects. See
+[`docs/ASSET_INVENTORY.md`](docs/ASSET_INVENTORY.md),
+[`assets/ASSET_CATALOG.md`](assets/ASSET_CATALOG.md), and
+[`docs/THIRD_PARTY_ASSETS.md`](docs/THIRD_PARTY_ASSETS.md) for the actual files,
+licenses, credit text and release scope. Original source packs are not modified.
+
+Game code is MIT licensed; see [`LICENSE`](LICENSE).
 
 ---
 
-## Assets & Credits / Ассеты и благодарности
+# Gunpowder Crypt (Русский)
 
-Использованные локальные наборы и их авторы. / Local packs actually used and their authors.
+Top-down roguelite-шутер на Rust и Bevy: процедурные подземелья, 15 этажей,
+боссы, четыре героя, оружие, достижения и сохранение забега.
 
-| # | Автор / Author | Набор / Pack | Ссылка / Link | Использование / Used for | Лицензия / License |
-|---|---|---|---|---|---|
-| 1 | Larchrow | 16x16 Dungeon Tileset | https://larchrow.itch.io/larchrow-16x16-dungeon-tileset | тайлы катакомб/крипты, двери, сундуки, шипы | Larchrow royalty-free (credit appreciated) |
-| 2 | Larchrow | 16x16 Characters & Monsters | https://larchrow.itch.io/larchrow-16x16-characters-monsters | игрок, враги, боссы | Larchrow royalty-free |
-| 3 | Larchrow | 16x16 Effects & Projectiles | https://larchrow.itch.io/larchrow-16x16-effects-projectiles | снаряды, вспышки, взрывы, дым | Larchrow royalty-free |
-| 4 | Larchrow | Pixel Dungeon & Overworld Tileset | https://larchrow.itch.io/larchrow-pixel-tileset | резервный набор (аудит выполнен) | Larchrow royalty-free |
-| 5 | Larchrow | RPG Item Icons | https://larchrow.itch.io/larchrow-rpg-item-icons | иконки улучшений/предметов | Larchrow royalty-free |
-| 6 | Larchrow | Village & Cave Tileset | https://larchrow.itch.io/larchrow-village-cave-tileset | биом пещер | Larchrow royalty-free |
-| 7 | Aystar Games | 16x16 Micro Pixel Art Guns | https://aystargames.itch.io/16x16-micro-pixel-art-gun-pack | спрайты оружия (кропы) | **License not verified / Лицензия не проверена** (файл лицензии в поставке отсутствует) |
-| 8 | GTORAVERSE | Achievement Icon Pack Pixel | https://gtoraverse.itch.io/achievement-icon-pack-pixel | иконки достижений | по локальным файлам; условия не подтверждены → **License not verified** |
-| 9 | Ognomo (Chris Lucas) | Lo-Fi Lo-Fantasy SFX Pack | https://ognomo.itch.io/lo-fi-fantasy-sfx-pack | боевые/UI/дверные звуки | CC0 1.0 (подтверждено README пака) |
-| 10 | Chunkcraft | Free RPG UI Kit | https://chunkcraft.itch.io/free-rpg-ui-kit | панели, кнопки, бары, иконки HUD | chunkcraft license (commercial ok, credit appreciated; подтверждено LICENSE.txt) |
-| 11 | GGBot | Public Pixel Font | https://ggbot.itch.io/public-pixel-font | весь UI-шрифт (кириллица) | CC0 1.0 (подтверждено License.txt) |
-| 12 | GG Studio | Torchward Props | https://ggstudioassets.itch.io/torchward-props | **не найден локально / not present locally — не интегрирован** | — |
-| 13 | Mira Forge | Free Pixel Spell Effects | https://miraforge.itch.io/free-pixel-spell-effects | **не найден локально / not present locally — не интегрирован** | — |
+## Возможности
 
-Дополнительно / additionally: звуки выстрелов/победы/поражения — оригинальный
-процедурный синтез (`tools/gen_audio.py`, MIT); шрифт Noto Sans (OFL) оставлен в
-`assets/fonts/` как резервный, в UI не используется.
+- Пять актов по три этажа, босс в конце каждого акта.
+- Три биома, связные процедурные комнаты и миникарта.
+- 14 видов оружия, 19 типов врагов, пять боссов, ловушки, сундуки и улучшения.
+- Четыре героя, рывок с неуязвимостью, два слота оружия и прицел мышью.
+- Рывковые и тяжёлые атаки получают короткий телеграф; мимик раскрывается до контактного урона.
+- Пиксельная графика с ближайшей фильтрацией и анимациями из метаданных Larchrow.
+- Музыка меню, лавки, подземелья, боя и босса, фон подземелья, отдельные сохранённые ползунки громкости и телеграфы рывковых атак.
 
-Благодарности / Thanks: Larchrow, Aystar Games, GTORAVERSE, Ognomo, Chunkcraft, GGBot.
-Код игры / game code: MIT (см. `LICENSE`).
+## Запуск
 
-Примечание / note: наборы 7 и 8 распространяются без файла лицензии в поставке;
-их условия не подтверждены и не выдуманы. Перед публичным распространением
-подтвердите права или замените соответствующие ассеты.
+```bash
+./Copy_soul_knight
+```
 
-## Лавка, герои и порох
+Запускатель сам собирает release-бинарник при необходимости и принимает
+аргументы `--seed N`, `--auto`, `--floor N`, `--quit-after S`.
 
-**Запуск:** установить Rust (https://rustup.rs), затем в папке проекта `cargo run --release`.
+## Сборка и проверки
 
-**Управление:** способность героя — правая кнопка мыши или F. Клик вне окна ставит игру на паузу.
+Нужны Linux x86_64, стабильный Rust, ALSA development libraries и графический
+драйвер. Для звука Bevy использует декодеры WAV и Vorbis.
 
-**Забег:** 15 этажей в 5 актов по 3 этажа. Последний этаж акта — босс (Каменный Страж, Матка Роя, Король Костей, Вожак Стаи, Архимаг Пороха). На остальных этажах портал охраняют элитные стражи.
+```bash
+cargo build --release
+cargo fmt --all -- --check
+cargo check
+cargo test
+cargo clippy --all-targets --all-features -- -D warnings
+python3 tools/package_linux.py
+```
 
-**Герои:**
+Подготовленный каталог Linux содержит исполняемый файл, только используемые
+ресурсы и заметки о лицензиях. Он запускается из любой директории через
+собственный `run.sh`.
 
-- Рыцарь: клинок и пистолет; «Зеркало» отбрасывает врагов и 3 с отражает пули.
-- Разбойник: веер из 8 ножей (бочки не взрывает).
-- Маг: заморозка вокруг себя.
-- Лучник: молнии в 4 врагов.
+## Управление
 
-**Комнаты:** 8 схем укрытий, арены с волнами (в награду сундук), алтари (3 ХП за усиление), шипы и огненные сопла, бочки, мимики в сундуках.
+| Действие | Клавиша |
+|---|---|
+| Движение | WASD |
+| Прицел / огонь | Мышь / ЛКМ |
+| Умение героя | F или ПКМ |
+| Рывок | Space |
+| Взаимодействие | E |
+| Смена оружия | Q / колесо мыши |
+| Пауза | Esc или кнопка HUD |
+| Миникарта | M |
+| Подтверждение | Enter / ЛКМ |
+| Скриншот | F12 |
 
-**Враги:** с глубиной появляются подрывники, большие слизни, пироманты, снайперы, ассасины, некроманты и жрецы.
+## Сохранения и ассеты
 
-**Прогресс:** торговец только перед боссом; усиления редкие; эффекты пуль срабатывают реже у скорострельного оружия, заморозка не действует на боссов и не чаще раза в 4,5 с на врага.
+Сохранение находится в `$XDG_DATA_HOME/gunpowder_crypt/save.json` или
+`~/.local/share/gunpowder_crypt/save.json`. Новые звуковые настройки имеют
+значения по умолчанию и совместимы с существующими сохранениями версии 2.
 
-**Лавка:** оружие на следующий забег можно менять или вернуть до старта. **История** в меню хранит 30 последних забегов.
-
-**Для раздачи игры:** положите папку `assets` рядом с готовым исполняемым файлом из `target/release`.
-
-**Баланс:** `src/game/heroes.rs` (герои, питомцы, цены), `src/game/weapons.rs`, `src/game/enemies.rs`, `src/game/bosses.rs`.
+Использованные файлы, авторы, лицензии и ограничения распространения описаны в
+[`docs/ASSET_INVENTORY.md`](docs/ASSET_INVENTORY.md),
+[`assets/ASSET_CATALOG.md`](assets/ASSET_CATALOG.md) и
+[`docs/THIRD_PARTY_ASSETS.md`](docs/THIRD_PARTY_ASSETS.md). Исходные ассет-паки
+остаются без изменений. Код игры распространяется под MIT (`LICENSE`).

@@ -23,6 +23,7 @@ pub mod toast;
 pub mod upgrade;
 
 use crate::assets::GameAssets;
+use crate::audio::AudioBus;
 use crate::audio::SfxEvent;
 use crate::save::{self, SaveData};
 use crate::states::GameState;
@@ -48,8 +49,7 @@ pub enum UiAction {
     Resume,
     ToMenu,
     Retry,
-    VolDown,
-    VolUp,
+    VolumeStep { bus: AudioBus, direction: i8 },
     WindowCycle,
     FullscreenToggle,
     ShakeToggle,
@@ -430,7 +430,7 @@ pub fn button_visuals(
     for (interaction, mut bg, image, skin, action) in &mut q {
         if *interaction == Interaction::Pressed {
             clicks.write(UiClickEvent(*action));
-            sfx.write(SfxEvent::new("click"));
+            sfx.write(SfxEvent::ui("click"));
             // the click belongs to the UI: do not let a held LMB fire the
             // weapon once the game resumes
             mouse.reset(MouseButton::Left);
@@ -558,12 +558,15 @@ pub fn handle_actions(
             UiAction::Quit => {
                 exit.write(AppExit::Success);
             }
-            UiAction::VolDown => {
-                save.settings.volume = (save.settings.volume - 0.1).max(0.0);
-                save::persist(&save);
-            }
-            UiAction::VolUp => {
-                save.settings.volume = (save.settings.volume + 0.1).min(1.0);
+            UiAction::VolumeStep { bus, direction } => {
+                let volume = match bus {
+                    AudioBus::Master => &mut save.settings.volume,
+                    AudioBus::Music => &mut save.settings.music_volume,
+                    AudioBus::Sfx => &mut save.settings.sfx_volume,
+                    AudioBus::Ambient => &mut save.settings.ambient_volume,
+                    AudioBus::Ui => &mut save.settings.ui_volume,
+                };
+                *volume = (*volume + f32::from(direction) * 0.1).clamp(0.0, 1.0);
                 save::persist(&save);
             }
             UiAction::WindowCycle => {

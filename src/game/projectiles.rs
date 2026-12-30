@@ -75,11 +75,7 @@ pub struct ShotDesc {
     pub from_player: bool,
 }
 
-pub fn spawn_shot(
-    commands: &mut Commands,
-    assets: &GameAssets,
-    d: &ShotDesc,
-) -> Option<Entity> {
+pub fn spawn_shot(commands: &mut Commands, assets: &GameAssets, d: &ShotDesc) -> Option<Entity> {
     let fx = assets.effects.get(d.visual)?;
     let a = fx.anims.get(d.anim)?;
     let angle = d.dir.y.atan2(d.dir.x);

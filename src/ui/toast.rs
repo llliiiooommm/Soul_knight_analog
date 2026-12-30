@@ -8,9 +8,17 @@ use bevy::prelude::*;
 #[derive(Component)]
 pub struct Toast {
     pub t: f32,
+    pub slot: usize,
 }
 
 const TOAST_LIFE: f32 = 3.5;
+const TOAST_SLOTS: usize = 3;
+const TOAST_TOP: f32 = 156.0;
+const TOAST_STEP: f32 = 68.0;
+
+fn next_free_slot(occupied: &[bool; TOAST_SLOTS]) -> Option<usize> {
+    occupied.iter().position(|used| !used)
+}
 
 pub fn spawn_toasts(
     mut commands: Commands,
@@ -21,21 +29,25 @@ pub fn spawn_toasts(
     if queue.0.is_empty() {
         return;
     }
-    let active = existing.iter().count();
-    let mut slots = 3usize.saturating_sub(active);
-    while slots > 0 {
+    let mut occupied = [false; TOAST_SLOTS];
+    for toast in &existing {
+        if toast.slot < TOAST_SLOTS {
+            occupied[toast.slot] = true;
+        }
+    }
+    while let Some(slot) = next_free_slot(&occupied) {
         let Some(id) = queue.0.first().copied() else {
             break;
         };
+        occupied[slot] = true;
         queue.0.remove(0);
-        slots -= 1;
         let def = &ACH_DEFS[id];
         let panel = ui_panel(
             &mut commands,
             &assets,
             Node {
                 position_type: PositionType::Absolute,
-                top: Val::Px(60.0),
+                top: Val::Px(TOAST_TOP + slot as f32 * TOAST_STEP),
                 right: Val::Px(10.0),
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
@@ -44,7 +56,7 @@ pub fn spawn_toasts(
             },
             false,
         );
-        commands.entity(panel).insert(Toast { t: 0.0 });
+        commands.entity(panel).insert(Toast { t: 0.0, slot });
         let icon_img = assets
             .ach_icons
             .get(def.icon)
@@ -100,5 +112,18 @@ pub fn update_toasts(
         if toast.t >= TOAST_LIFE {
             commands.entity(e).despawn();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_free_slot;
+
+    #[test]
+    fn toast_slots_are_filled_without_reusing_occupied_rows() {
+        let mut occupied = [true, false, true];
+        assert_eq!(next_free_slot(&occupied), Some(1));
+        occupied[1] = true;
+        assert_eq!(next_free_slot(&occupied), None);
     }
 }

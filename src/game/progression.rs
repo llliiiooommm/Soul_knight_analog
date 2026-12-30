@@ -37,8 +37,7 @@ pub struct RunStats {
 impl RunStats {
     pub fn new(seed: u64, meta: &Meta, floor: u8) -> Self {
         let hero = meta.hero.min(HEROES.len() - 1);
-        let max_hp =
-            crate::config::PLAYER_BASE_HP + HEROES[hero].hp_bonus + meta.perm[0] as i32;
+        let max_hp = crate::config::PLAYER_BASE_HP + HEROES[hero].hp_bonus + meta.perm[0] as i32;
         Self {
             seed,
             floor,

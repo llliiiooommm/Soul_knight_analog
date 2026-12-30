@@ -20,23 +20,41 @@ use rand::Rng;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Behavior {
     Chaser,
-    Shooter { range: f32, interval: f32 },
-    Dasher { interval: f32 },
-    Radial { interval: f32, count: u8 },
+    Shooter {
+        range: f32,
+        interval: f32,
+    },
+    Dasher {
+        interval: f32,
+    },
+    Radial {
+        interval: f32,
+        count: u8,
+    },
     Heavy,
     Phaser,
     /// marks the ground under the player, then it explodes
-    Caster { interval: f32 },
+    Caster {
+        interval: f32,
+    },
     /// teleports behind the player and lunges
-    Blink { interval: f32 },
+    Blink {
+        interval: f32,
+    },
     /// keeps away and calls rats
-    Summoner { interval: f32 },
+    Summoner {
+        interval: f32,
+    },
     /// runs up and blows itself up
     Bomber,
     /// aims along a visible line, then fires a very fast arrow
-    Sniper { interval: f32 },
+    Sniper {
+        interval: f32,
+    },
     /// heals nearby enemies (see healer_pulse)
-    Healer { interval: f32 },
+    Healer {
+        interval: f32,
+    },
     /// bursts into small slimes on death
     Splitter,
 }
@@ -104,9 +122,25 @@ pub const ENEMY_DEFS: [EnemyDef; 19] = [
     ),
     EnemyDef {
         radius: 5.0,
-        ..foe("Нетопырь", "bat", 6.0, 85.0, 1, (0, 1), Behavior::Dasher { interval: 2.2 })
+        ..foe(
+            "Нетопырь",
+            "bat",
+            6.0,
+            85.0,
+            1,
+            (0, 1),
+            Behavior::Dasher { interval: 2.2 },
+        )
     },
-    foe("Костяк", "skeleton", 18.0, 50.0, 3, (0, 1), Behavior::Chaser),
+    foe(
+        "Костяк",
+        "skeleton",
+        18.0,
+        50.0,
+        3,
+        (0, 1),
+        Behavior::Chaser,
+    ),
     foe("Призрак", "ghost", 14.0, 38.0, 2, (0, 1), Behavior::Phaser),
     foe(
         "Споровик",
@@ -124,7 +158,15 @@ pub const ENEMY_DEFS: [EnemyDef; 19] = [
         radius: 5.0,
         ..foe("Крыса", "rat", 7.0, 95.0, 1, (0, 1), Behavior::Chaser)
     },
-    foe("Волк", "wolf", 16.0, 80.0, 3, (0, 1), Behavior::Dasher { interval: 2.6 }),
+    foe(
+        "Волк",
+        "wolf",
+        16.0,
+        80.0,
+        3,
+        (0, 1),
+        Behavior::Dasher { interval: 2.6 },
+    ),
     foe("Паук", "spider", 12.0, 70.0, 2, (0, 1), Behavior::Chaser),
     EnemyDef {
         scale: 1.3,
@@ -133,38 +175,102 @@ pub const ENEMY_DEFS: [EnemyDef; 19] = [
     },
     EnemyDef {
         tint: [1.0, 0.45, 0.35],
-        ..foe("Пиромант", "mage", 14.0, 45.0, 2, (0, 1), Behavior::Caster { interval: 2.8 })
+        ..foe(
+            "Пиромант",
+            "mage",
+            14.0,
+            45.0,
+            2,
+            (0, 1),
+            Behavior::Caster { interval: 2.8 },
+        )
     },
     EnemyDef {
         tint: [0.75, 0.4, 1.0],
-        ..foe("Ассасин", "rogue", 14.0, 62.0, 3, (0, 1), Behavior::Blink { interval: 3.2 })
+        ..foe(
+            "Ассасин",
+            "rogue",
+            14.0,
+            62.0,
+            3,
+            (0, 1),
+            Behavior::Blink { interval: 3.2 },
+        )
     },
     EnemyDef {
         tint: [0.5, 1.0, 0.5],
-        ..foe("Некромант", "elder", 24.0, 40.0, 2, (1, 2), Behavior::Summoner { interval: 4.5 })
+        ..foe(
+            "Некромант",
+            "elder",
+            24.0,
+            40.0,
+            2,
+            (1, 2),
+            Behavior::Summoner { interval: 4.5 },
+        )
     },
     EnemyDef {
         scale: 1.2,
         tint: [1.0, 0.5, 0.25],
-        ..foe("Крыса-подрывник", "rat", 9.0, 78.0, 1, (0, 1), Behavior::Bomber)
+        ..foe(
+            "Крыса-подрывник",
+            "rat",
+            9.0,
+            78.0,
+            1,
+            (0, 1),
+            Behavior::Bomber,
+        )
     },
     EnemyDef {
         tint: [1.0, 0.5, 0.55],
-        ..foe("Снайпер", "archer", 12.0, 50.0, 2, (0, 1), Behavior::Sniper { interval: 3.2 })
+        ..foe(
+            "Снайпер",
+            "archer",
+            12.0,
+            50.0,
+            2,
+            (0, 1),
+            Behavior::Sniper { interval: 3.2 },
+        )
     },
     EnemyDef {
         scale: 1.7,
         radius: 6.0,
         tint: [0.65, 1.0, 0.75],
-        ..foe("Большой слизень", "slime", 30.0, 32.0, 3, (0, 1), Behavior::Splitter)
+        ..foe(
+            "Большой слизень",
+            "slime",
+            30.0,
+            32.0,
+            3,
+            (0, 1),
+            Behavior::Splitter,
+        )
     },
     EnemyDef {
         tint: [1.0, 0.95, 0.55],
-        ..foe("Жрец", "villager", 20.0, 42.0, 1, (1, 2), Behavior::Healer { interval: 3.0 })
+        ..foe(
+            "Жрец",
+            "villager",
+            20.0,
+            42.0,
+            1,
+            (1, 2),
+            Behavior::Healer { interval: 3.0 },
+        )
     },
     EnemyDef {
         radius: 7.0,
-        ..foe("Мимик", "mimic", 45.0, 70.0, 3, (6, 10), Behavior::Dasher { interval: 1.8 })
+        ..foe(
+            "Мимик",
+            "mimic",
+            45.0,
+            70.0,
+            3,
+            (6, 10),
+            Behavior::Dasher { interval: 1.8 },
+        )
     },
     EnemyDef {
         scale: 0.7,
@@ -221,8 +327,21 @@ pub struct Enemy {
     pub chill_cd: f32,
     /// telegraph before an attack
     pub windup_t: f32,
+    /// brief reveal window for a mimic before it becomes dangerous
+    pub wake_t: f32,
     /// summons left (necromancer) / fuse not yet spent (bomber)
     pub charges: u8,
+}
+
+const MIMIC_WAKE_TIME: f32 = 0.85;
+const HEAVY_WINDUP_TIME: f32 = 0.55;
+
+fn wake_time(def_id: usize) -> f32 {
+    if def_id == MIMIC {
+        MIMIC_WAKE_TIME
+    } else {
+        0.0
+    }
 }
 
 #[derive(Component)]
@@ -283,6 +402,7 @@ pub fn spawn_enemy(
             frozen_t: 0.0,
             chill_cd: 0.0,
             windup_t: 0.0,
+            wake_t: wake_time(def_id),
             charges,
         },
         Health { cur: hp, max: hp },
@@ -364,7 +484,6 @@ pub fn enemy_ai(
     >,
     mut sfx: EventWriter<SfxEvent>,
     mut dmg: EventWriter<DamagePlayerEvent>,
-    mut shake: EventWriter<super::ShakeEvent>,
     mut floor: ResMut<FloorState>,
     stats: Res<RunStats>,
     tex: Res<HazardTex>,
@@ -412,25 +531,26 @@ pub fn enemy_ai(
             Behavior::Chaser => wish = if veteran { dir * 1.12 } else { dir },
             Behavior::Phaser | Behavior::Splitter => wish = dir,
             Behavior::Heavy => {
-                wish = dir;
-                if dist < 36.0 && en.attack_t <= 0.0 {
-                    en.attack_t = 2.2;
-                    crate::anim::spawn_effect(
-                        &mut commands,
-                        &assets,
-                        "explosion_small",
-                        "explode",
-                        pos,
-                        2.0,
-                        Color::WHITE,
-                    );
-                    shake.write(super::ShakeEvent { amount: 4.0 });
-                    sfx.write(SfxEvent::new("explosion"));
-                    if dist < 40.0 {
-                        dmg.write(DamagePlayerEvent {
-                            amount: 4,
-                            source: pos,
-                        });
+                if en.windup_t > 0.0 {
+                    en.windup_t = (en.windup_t - dt).max(0.0);
+                    moving = false;
+                    flash = true;
+                } else {
+                    wish = dir;
+                    if dist < 36.0 && en.attack_t <= 0.0 {
+                        en.attack_t = 2.2;
+                        en.windup_t = HEAVY_WINDUP_TIME;
+                        moving = false;
+                        crate::game::hazards::spawn_hazard(
+                            &mut commands,
+                            &tex,
+                            pos,
+                            40.0,
+                            HEAVY_WINDUP_TIME,
+                            4,
+                            0.0,
+                            Color::srgb(1.0, 0.4, 0.25),
+                        );
                     }
                 }
             }
@@ -467,15 +587,38 @@ pub fn enemy_ai(
                 }
             }
             Behavior::Dasher { interval } => {
-                if en.dash_t > 0.0 {
+                if en.wake_t > 0.0 {
+                    en.wake_t = (en.wake_t - dt).max(0.0);
+                    moving = false;
+                    flash = true;
+                    if en.wake_t == 0.0 {
+                        en.attack_t = en.attack_t.max(0.55);
+                        crate::anim::spawn_effect(
+                            &mut commands,
+                            &assets,
+                            "smoke_puff",
+                            "puff",
+                            pos,
+                            0.9,
+                            Color::srgb(1.0, 0.55, 0.35),
+                        );
+                    }
+                } else if en.windup_t > 0.0 {
+                    en.windup_t = (en.windup_t - dt).max(0.0);
+                    moving = false;
+                    flash = true;
+                    if en.windup_t == 0.0 {
+                        en.dash_t = 0.3;
+                    }
+                } else if en.dash_t > 0.0 {
                     en.dash_t -= dt;
                     wish = en.dash_dir * 2.8;
                 } else {
                     wish = dir * 0.8;
                     if en.attack_t <= 0.0 && dist < 150.0 {
                         en.attack_t = interval;
-                        en.dash_t = 0.3;
                         en.dash_dir = dir;
+                        en.windup_t = 0.3;
                         crate::anim::spawn_effect(
                             &mut commands,
                             &assets,
@@ -485,6 +628,7 @@ pub fn enemy_ai(
                             1.0,
                             Color::WHITE,
                         );
+                        sfx.write(SfxEvent::new("enemy_shoot"));
                     }
                 }
             }
@@ -761,13 +905,20 @@ pub fn enemy_ai(
             );
         }
         if elite.is_none() {
-            sprite.color = if flash && (en.windup_t * 16.0) as i32 % 2 == 0 {
+            let flash_clock = if en.wake_t > 0.0 {
+                en.wake_t
+            } else {
+                en.windup_t
+            };
+            sprite.color = if flash && (flash_clock * 16.0) as i32 % 2 == 0 {
                 Color::srgb(1.0, 0.2, 0.2)
             } else {
                 Color::srgb(def.tint[0], def.tint[1], def.tint[2])
             };
         }
-        if dist < en.radius + PLAYER_RADIUS + 1.0 {
+        let contact_enabled =
+            en.wake_t <= 0.0 && !(matches!(def.behavior, Behavior::Heavy) && en.windup_t > 0.0);
+        if contact_enabled && dist < en.radius + PLAYER_RADIUS + 1.0 {
             dmg.write(DamagePlayerEvent {
                 amount: en.contact,
                 source: pos,
@@ -953,5 +1104,16 @@ pub fn dying_cleanup(
             );
             commands.entity(e).despawn();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mimics_get_a_brief_wake_window() {
+        assert_eq!(wake_time(MIMIC), MIMIC_WAKE_TIME);
+        assert_eq!(wake_time(0), 0.0);
     }
 }

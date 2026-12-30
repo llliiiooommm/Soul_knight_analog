@@ -5,8 +5,8 @@ use crate::audio::SfxEvent;
 use crate::config::*;
 use crate::game::enemies::set_dir_anim;
 use crate::game::floor::{slide_move, FloorGrid};
-use crate::game::progression::RunStats;
 use crate::game::heroes::{Swing, HEROES};
+use crate::game::progression::RunStats;
 use crate::game::projectiles::{spawn_shot, Bounce, ShotDesc};
 use crate::game::weapons::{
     fire_cooldown, is_melee, pellet_dirs, weapon_damage, weapon_mirrored, WEAPONS,
@@ -169,7 +169,12 @@ pub fn player_control(
     } else {
         pl.aim
     };
-    set_dir_anim(&mut st, HEROES[stats.hero].char, vel.length_squared() > 1.0, face);
+    set_dir_anim(
+        &mut st,
+        HEROES[stats.hero].char,
+        vel.length_squared() > 1.0,
+        face,
+    );
 
     pl.swing_t = (pl.swing_t - dt).max(0.0);
 

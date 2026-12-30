@@ -76,6 +76,7 @@ fn main() {
         .insert_resource(request)
         .init_resource::<config::KeyMap>()
         .init_resource::<states::ResultsKind>()
+        .init_resource::<audio::ActiveTracks>()
         .init_resource::<game::camera::Shake>()
         .init_resource::<game::pickups::HudHint>()
         .init_resource::<ui::upgrade::UpgradeOffer>()
@@ -205,7 +206,10 @@ fn main() {
             OnExit(states::GameState::Achievements),
             states::despawn_with::<states::AchievementsRoot>,
         )
-        .add_systems(OnEnter(states::GameState::History), ui::history::spawn_history)
+        .add_systems(
+            OnEnter(states::GameState::History),
+            ui::history::spawn_history,
+        )
         .add_systems(
             OnExit(states::GameState::History),
             states::despawn_with::<states::HistoryRoot>,
@@ -220,6 +224,7 @@ fn main() {
             (
                 ui::button_visuals.before(game::player::player_control),
                 ui::handle_actions,
+                audio::sync_audio,
                 audio::play_sfx,
                 anim::tick_animations,
                 anim::despawn_finished,

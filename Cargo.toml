@@ -6,7 +6,7 @@ description = "Gunpowder Crypt — a 2D top-down action roguelite dungeon shoote
 license = "MIT"
 
 [dependencies]
-bevy = { version = "0.16.1", features = ["wav"] }
+bevy = { version = "0.16.1", features = ["vorbis", "wav"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rand = "0.8"

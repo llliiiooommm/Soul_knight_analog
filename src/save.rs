@@ -30,17 +30,46 @@ pub struct RunRecord {
 
 #[derive(Resource, Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Settings {
+    /// Master output level retained from save version 1/2.
     pub volume: f32,
+    #[serde(default = "default_music_volume")]
+    pub music_volume: f32,
+    #[serde(default = "default_sfx_volume")]
+    pub sfx_volume: f32,
+    #[serde(default = "default_ambient_volume")]
+    pub ambient_volume: f32,
+    #[serde(default = "default_ui_volume")]
+    pub ui_volume: f32,
     pub window: [u32; 2],
     pub shake: bool,
     #[serde(default)]
     pub fullscreen: bool,
 }
 
+fn default_music_volume() -> f32 {
+    0.55
+}
+
+fn default_sfx_volume() -> f32 {
+    0.9
+}
+
+fn default_ambient_volume() -> f32 {
+    0.3
+}
+
+fn default_ui_volume() -> f32 {
+    0.8
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
             volume: 0.8,
+            music_volume: default_music_volume(),
+            sfx_volume: default_sfx_volume(),
+            ambient_volume: default_ambient_volume(),
+            ui_volume: default_ui_volume(),
             window: [1280, 720],
             shake: true,
             fullscreen: false,
@@ -185,6 +214,10 @@ pub fn load_from(path: &Path) -> SaveData {
             // migrate v1 -> v2: new fields already defaulted by serde
             d.version = SAVE_VERSION;
             d.settings.volume = d.settings.volume.clamp(0.0, 1.0);
+            d.settings.music_volume = d.settings.music_volume.clamp(0.0, 1.0);
+            d.settings.sfx_volume = d.settings.sfx_volume.clamp(0.0, 1.0);
+            d.settings.ambient_volume = d.settings.ambient_volume.clamp(0.0, 1.0);
+            d.settings.ui_volume = d.settings.ui_volume.clamp(0.0, 1.0);
             // only the two menu presets are offered; map anything else to the
             // closest one so old saves keep working
             d.settings.window = crate::ui::clamp_window_preset(d.settings.window);
@@ -341,6 +374,26 @@ mod tests {
         assert_eq!(d.meta.bank, 5);
         assert_eq!(d.settings.window, [1280, 720]);
         assert!(!d.settings.fullscreen);
+        assert_eq!(d.settings.music_volume, default_music_volume());
+        assert_eq!(d.settings.sfx_volume, default_sfx_volume());
+        assert_eq!(d.settings.ambient_volume, default_ambient_volume());
+        assert_eq!(d.settings.ui_volume, default_ui_volume());
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn new_audio_volumes_are_clamped_when_loaded() {
+        let p = tmp_path("audio_volume_clamp");
+        std::fs::write(
+            &p,
+            r#"{"version":2,"meta":{"bank":0,"runs":0,"wins":0,"best_floor":0,"total_kills":0,"perm":[0,0,0]},"settings":{"volume":0.5,"music_volume":1.4,"sfx_volume":-0.2,"ambient_volume":0.35,"ui_volume":0.7,"window":[1280,720],"shake":true},"run":null}"#,
+        )
+        .unwrap();
+        let d = load_from(&p);
+        assert_eq!(d.settings.music_volume, 1.0);
+        assert_eq!(d.settings.sfx_volume, 0.0);
+        assert_eq!(d.settings.ambient_volume, 0.35);
+        assert_eq!(d.settings.ui_volume, 0.7);
         let _ = std::fs::remove_file(&p);
     }
 

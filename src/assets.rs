@@ -49,6 +49,7 @@ pub struct GameAssets {
     pub icons: TileSheet,
     pub guns: Vec<Handle<Image>>,
     pub sfx: HashMap<String, Handle<AudioSource>>,
+    pub music: HashMap<String, Handle<AudioSource>>,
     // Free RPG UI Kit derived textures / icons
     pub ui_panel: Handle<Image>,
     pub ui_panel_wood: Handle<Image>,
@@ -267,7 +268,10 @@ pub fn setup_assets(
             layout: dungeon.layout.clone(),
             anims: HashMap::from([
                 ("idle".to_string(), frames(&["mimic"], 1.0, true)),
-                ("move".to_string(), frames(&["mimic", "mimic_f1"], 6.0, true)),
+                (
+                    "move".to_string(),
+                    frames(&["mimic", "mimic_f1"], 6.0, true),
+                ),
                 ("hit".to_string(), frames(&["mimic_f1"], 8.0, false)),
                 ("death".to_string(), frames(&["mimic_f1"], 6.0, false)),
             ]),
@@ -288,10 +292,21 @@ pub fn setup_assets(
         .iter()
         .map(|n| (n.to_string(), server.load(format!("audio/{n}.wav"))))
         .collect();
-    // Lo-Fi Lo-Fantasy pack (converted WAV) overrides / extends procedural sfx
+    // Converted Lo-Fi sounds and the selected CC0 magic shot override fallbacks.
     for (stem, handle) in load_dir_audio(&server, "game/sfx") {
         sfx.insert(stem, handle);
     }
+    let music = [
+        ("menu", "game/music/menu.ogg"),
+        ("town", "game/music/town.ogg"),
+        ("dungeon", "game/music/dungeon.ogg"),
+        ("battle", "game/music/battle.ogg"),
+        ("boss", "game/music/boss.ogg"),
+        ("dungeon_ambience", "game/music/dungeon_ambience.ogg"),
+    ]
+    .into_iter()
+    .map(|(name, path)| (name.to_string(), server.load(path)))
+    .collect();
     let ui_icons = load_dir_images(&server, "game/ui");
     let ach_icons = load_dir_images(&server, "game/ach");
     let ui_panel = server.load("game/ui/panel_navy.png");
@@ -310,6 +325,7 @@ pub fn setup_assets(
         icons,
         guns,
         sfx,
+        music,
         ui_panel,
         ui_panel_wood,
         ui_button,
