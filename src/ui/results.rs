@@ -57,7 +57,13 @@ pub fn spawn_results(
         ));
     }
     let retry = button(&mut commands, &assets, "Ещё раз", UiAction::Retry, 240.0);
-    let village = button(&mut commands, &assets, "В деревню", UiAction::OpenVillage, 240.0);
+    let village = button(
+        &mut commands,
+        &assets,
+        "В деревню",
+        UiAction::OpenVillage,
+        240.0,
+    );
     let menu = button(&mut commands, &assets, "В меню", UiAction::BackMenu, 240.0);
     if let Some(r) = save.meta.history.first().filter(|r| r.daily > 0) {
         let text = format!("Забег дня: счёт {}", crate::run::score(r));

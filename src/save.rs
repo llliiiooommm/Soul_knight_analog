@@ -171,6 +171,10 @@ pub struct RunSnapshot {
     pub deal: bool,
     #[serde(default)]
     pub revived: bool,
+    /// player world position on the floor (floor checkpoint restore);
+    /// None for older saves -> start room centre
+    #[serde(default)]
+    pub pos: Option<[f32; 2]>,
 }
 
 #[derive(Resource, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -216,12 +220,34 @@ pub fn save_path() -> PathBuf {
     data_dir().join("save.json")
 }
 
+/// Copy an unreadable/corrupt save aside before falling back to defaults, so
+/// progress is never silently lost. Returns the backup path on success.
+fn backup_corrupt(path: &Path) -> Option<PathBuf> {
+    let mut bak = path.as_os_str().to_owned();
+    bak.push(".bak");
+    let bak = PathBuf::from(bak);
+    match std::fs::copy(path, &bak) {
+        Ok(_) => {
+            warn!(
+                "save: original file kept as {} for manual recovery",
+                bak.display()
+            );
+            Some(bak)
+        }
+        Err(e) => {
+            warn!("save: cannot back up {}: {e}", path.display());
+            None
+        }
+    }
+}
+
 pub fn load_from(path: &Path) -> SaveData {
     let raw = match std::fs::read_to_string(path) {
         Ok(r) => r,
         Err(e) => {
             if e.kind() != std::io::ErrorKind::NotFound {
                 warn!("save: cannot read {}: {e}; using defaults", path.display());
+                backup_corrupt(path);
             }
             return SaveData::default();
         }
@@ -268,10 +294,12 @@ pub fn load_from(path: &Path) -> SaveData {
         }
         Ok(d) => {
             warn!("save: unknown version {}, using defaults", d.version);
+            backup_corrupt(path);
             SaveData::default()
         }
         Err(e) => {
             warn!("save: corrupted file ({}), using defaults", e);
+            backup_corrupt(path);
             SaveData::default()
         }
     }
@@ -336,6 +364,7 @@ mod tests {
             cursed: false,
             deal: false,
             revived: false,
+            pos: None,
         });
         save_to(&p, &d).unwrap();
         let loaded = load_from(&p);
@@ -357,6 +386,58 @@ mod tests {
         let d = load_from(&p);
         assert_eq!(d, SaveData::default());
         let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(
+            p.with_file_name(format!("{}.bak", p.file_name().unwrap().to_string_lossy())),
+        );
+    }
+
+    fn bak_of(p: &Path) -> PathBuf {
+        let mut s = p.as_os_str().to_owned();
+        s.push(".bak");
+        PathBuf::from(s)
+    }
+
+    #[test]
+    fn corrupted_file_is_backed_up_and_recoverable() {
+        let p = tmp_path("corrupt_backup");
+        let broken = "{ not json !!!";
+        std::fs::write(&p, broken).unwrap();
+        let d = load_from(&p);
+        assert_eq!(d, SaveData::default());
+        // the original bytes survive next to the save for manual recovery
+        let bak = bak_of(&p);
+        assert_eq!(std::fs::read_to_string(&bak).unwrap(), broken);
+        // restoring the backup over the save works once it is repaired
+        let mut good = SaveData::default();
+        good.meta.bank = 123;
+        save_to(&bak, &good).unwrap();
+        std::fs::copy(&bak, &p).unwrap();
+        assert_eq!(load_from(&p).meta.bank, 123);
+        let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(&bak);
+    }
+
+    #[test]
+    fn unreadable_utf8_save_is_backed_up_before_defaults() {
+        let p = tmp_path("invalid_utf8_backup");
+        let bytes = [0xff, 0xfe, 0x00, 0x7b];
+        std::fs::write(&p, bytes).unwrap();
+        assert_eq!(load_from(&p), SaveData::default());
+        assert_eq!(std::fs::read(bak_of(&p)).unwrap(), bytes);
+        let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(bak_of(&p));
+    }
+
+    #[test]
+    fn unknown_version_is_backed_up() {
+        let p = tmp_path("version_backup");
+        let raw = r#"{"version":99,"meta":{},"settings":{},"run":null}"#;
+        std::fs::write(&p, raw).unwrap();
+        let d = load_from(&p);
+        assert_eq!(d, SaveData::default());
+        assert_eq!(std::fs::read_to_string(bak_of(&p)).unwrap(), raw);
+        let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(bak_of(&p));
     }
 
     #[test]
@@ -366,6 +447,7 @@ mod tests {
         let d = load_from(&p);
         assert_eq!(d, SaveData::default());
         let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(bak_of(&p));
     }
 
     #[test]

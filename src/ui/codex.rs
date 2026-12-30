@@ -82,7 +82,11 @@ fn scroll_list(commands: &mut Commands, wrap: bool) -> Entity {
             } else {
                 FlexDirection::Column
             },
-            flex_wrap: if wrap { FlexWrap::Wrap } else { FlexWrap::NoWrap },
+            flex_wrap: if wrap {
+                FlexWrap::Wrap
+            } else {
+                FlexWrap::NoWrap
+            },
             justify_content: if wrap {
                 JustifyContent::Center
             } else {
@@ -117,7 +121,13 @@ fn card(commands: &mut Commands, assets: &GameAssets, width: Val) -> Entity {
 
 fn build_quests(commands: &mut Commands, assets: &GameAssets, save: &SaveData) {
     let meta = &save.meta;
-    let root = crate::ui::screen::root(commands, CodexRoot, "СТАРЕЙШИНА", UiAction::BackMenu, assets);
+    let root = crate::ui::screen::root(
+        commands,
+        CodexRoot,
+        "СТАРЕЙШИНА",
+        UiAction::BackMenu,
+        assets,
+    );
     let list = scroll_list(commands, false);
     let mut skins = vec![label(commands, assets, "Скин героя:", 14.0, TEXT_MAIN)];
     for (i, (name, _)) in SKINS.iter().enumerate() {
@@ -129,7 +139,15 @@ fn build_quests(commands: &mut Commands, assets: &GameAssets, save: &SaveData) {
         } else {
             name.to_string()
         };
-        skins.push(button_sized(commands, assets, &text, UiAction::EquipSkin(i as u8), 180.0, 38.0, 12.0));
+        skins.push(button_sized(
+            commands,
+            assets,
+            &text,
+            UiAction::EquipSkin(i as u8),
+            180.0,
+            38.0,
+            12.0,
+        ));
     }
     let skin_row = commands
         .spawn(Node {
@@ -145,15 +163,39 @@ fn build_quests(commands: &mut Commands, assets: &GameAssets, save: &SaveData) {
     let mut cards = vec![skin_row];
     for (i, q) in QUESTS.iter().enumerate() {
         let name = label(commands, assets, q.name, 16.0, TEXT_GOLD);
-        let desc = label(commands, assets, &format!("{} · награда: {}", q.desc, q.reward), 12.0, TEXT_MAIN);
+        let desc = label(
+            commands,
+            assets,
+            &format!("{} · награда: {}", q.desc, q.reward),
+            12.0,
+            TEXT_MAIN,
+        );
         let now = progress(i, meta);
         let done = meta.quests_claimed.contains(&i);
         let last = if done {
-            label(commands, assets, "награда получена", 12.0, Color::srgb(0.6, 0.9, 0.5))
+            label(
+                commands,
+                assets,
+                "награда получена",
+                12.0,
+                Color::srgb(0.6, 0.9, 0.5),
+            )
         } else if now >= q.target {
-            button(commands, assets, "Забрать", UiAction::ClaimQuest(i as u8), 170.0)
+            button(
+                commands,
+                assets,
+                "Забрать",
+                UiAction::ClaimQuest(i as u8),
+                170.0,
+            )
         } else {
-            label(commands, assets, &format!("{now} / {}", q.target), 14.0, TEXT_MAIN)
+            label(
+                commands,
+                assets,
+                &format!("{now} / {}", q.target),
+                14.0,
+                TEXT_MAIN,
+            )
         };
         let c = card(commands, assets, Val::Percent(100.0));
         commands.entity(c).add_children(&[name, desc, last]);
@@ -165,7 +207,13 @@ fn build_quests(commands: &mut Commands, assets: &GameAssets, save: &SaveData) {
 }
 
 pub fn spawn_bestiary(mut commands: Commands, assets: Res<GameAssets>, save: Res<SaveData>) {
-    let root = crate::ui::screen::root(&mut commands, CodexRoot, "БЕСТИАРИЙ", UiAction::BackMenu, &assets);
+    let root = crate::ui::screen::root(
+        &mut commands,
+        CodexRoot,
+        "БЕСТИАРИЙ",
+        UiAction::BackMenu,
+        &assets,
+    );
     let list = scroll_list(&mut commands, true);
     let mut cards = vec![];
     for (i, lore) in LORE.iter().enumerate() {
@@ -220,13 +268,31 @@ pub fn spawn_bestiary(mut commands: Commands, assets: Res<GameAssets>, save: Res
                 t: 0.0,
             });
         }
-        let title = label(&mut commands, &assets, if known { name } else { "???" }, 14.0, TEXT_GOLD);
-        let text = if known { *lore } else { "Победите, чтобы узнать." };
+        let title = label(
+            &mut commands,
+            &assets,
+            if known { name } else { "???" },
+            14.0,
+            TEXT_GOLD,
+        );
+        let text = if known {
+            *lore
+        } else {
+            "Победите, чтобы узнать."
+        };
         let body = label(&mut commands, &assets, text, 11.0, TEXT_MAIN);
         crate::ui::screen::centered(&mut commands, body);
-        let count = label(&mut commands, &assets, &format!("Убито: {kills}"), 11.0, TEXT_MAIN);
+        let count = label(
+            &mut commands,
+            &assets,
+            &format!("Убито: {kills}"),
+            11.0,
+            TEXT_MAIN,
+        );
         let c = card(&mut commands, &assets, Val::Px(260.0));
-        commands.entity(c).add_children(&[picture, title, body, count]);
+        commands
+            .entity(c)
+            .add_children(&[picture, title, body, count]);
         cards.push(c);
     }
     commands.entity(list).add_children(&cards);

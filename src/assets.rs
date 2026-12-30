@@ -300,7 +300,10 @@ pub fn setup_assets(
             layout: dungeon.layout.clone(),
             anims: HashMap::from([
                 ("idle".to_string(), frames(&["mimic"], 1.0, true)),
-                ("move".to_string(), frames(&["mimic", "mimic_f1"], 6.0, true)),
+                (
+                    "move".to_string(),
+                    frames(&["mimic", "mimic_f1"], 6.0, true),
+                ),
                 ("hit".to_string(), frames(&["mimic_f1"], 8.0, false)),
                 ("death".to_string(), frames(&["mimic_f1"], 6.0, false)),
             ]),

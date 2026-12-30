@@ -42,13 +42,14 @@ pub struct RunStats {
     pub deal: bool,
     /// the phoenix feather has been spent
     pub revived: bool,
+    /// player world position for the floor checkpoint (None = start room)
+    pub pos: Option<Vec2>,
 }
 
 impl RunStats {
     pub fn new(seed: u64, meta: &Meta, floor: u8) -> Self {
         let hero = meta.hero.min(HEROES.len() - 1);
-        let max_hp =
-            crate::config::PLAYER_BASE_HP + HEROES[hero].hp_bonus + meta.perm[0] as i32;
+        let max_hp = crate::config::PLAYER_BASE_HP + HEROES[hero].hp_bonus + meta.perm[0] as i32;
         Self {
             seed,
             floor,
@@ -69,6 +70,7 @@ impl RunStats {
             cursed: false,
             deal: false,
             revived: false,
+            pos: None,
         }
     }
     pub fn from_snapshot(s: &RunSnapshot) -> Self {
@@ -96,6 +98,7 @@ impl RunStats {
             cursed: s.cursed,
             deal: s.deal,
             revived: s.revived,
+            pos: s.pos.map(|[x, y]| Vec2::new(x, y)),
         }
     }
     pub fn snapshot(&self, cleared: &std::collections::HashSet<usize>) -> RunSnapshot {
@@ -121,6 +124,7 @@ impl RunStats {
             cursed: self.cursed,
             deal: self.deal,
             revived: self.revived,
+            pos: self.pos.map(|p| [p.x, p.y]),
         }
     }
     pub fn weapon(&self) -> usize {

@@ -157,8 +157,7 @@ pub fn paint(
             Cell::Void
         }
     };
-    let floor =
-        |x: i32, y: i32| matches!(at(x, y), Cell::Floor | Cell::CorrFloor | Cell::Door(_));
+    let floor = |x: i32, y: i32| matches!(at(x, y), Cell::Floor | Cell::CorrFloor | Cell::Door(_));
     let face = |x: i32, y: i32| !floor(x, y) && floor(x, y + 1);
     let upper = |x: i32, y: i32| !floor(x, y) && !floor(x, y + 1) && face(x, y + 1);
     // catacombs and crypt have built walls with faces
@@ -489,7 +488,14 @@ pub fn paint(
                 if matches!(pick, "sarcophagus" | "coffin" | "statue_knight" | "pillar") {
                     let bottom = format!("{pick}_bottom");
                     let top = format!("{pick}_top");
-                    tile(commands, &assets.dungeon, &bottom, base, Z_WALL + 0.2, Color::WHITE);
+                    tile(
+                        commands,
+                        &assets.dungeon,
+                        &bottom,
+                        base,
+                        Z_WALL + 0.2,
+                        Color::WHITE,
+                    );
                     tile(
                         commands,
                         &assets.dungeon,
@@ -499,7 +505,14 @@ pub fn paint(
                         Color::WHITE,
                     );
                 } else {
-                    tile(commands, &assets.dungeon, pick, base, Z_WALL + 0.2, Color::WHITE);
+                    tile(
+                        commands,
+                        &assets.dungeon,
+                        pick,
+                        base,
+                        Z_WALL + 0.2,
+                        Color::WHITE,
+                    );
                 }
             }
         }
@@ -515,7 +528,14 @@ pub fn paint(
                 let pos = dungeon::tile_center(x, y);
                 let roll = rng.gen_range(0..3);
                 if roll == 0 {
-                    let e = tile(commands, &assets.cave, "crystal_glow_0", pos, Z_WALL + 0.2, Color::WHITE);
+                    let e = tile(
+                        commands,
+                        &assets.cave,
+                        "crystal_glow_0",
+                        pos,
+                        Z_WALL + 0.2,
+                        Color::WHITE,
+                    );
                     commands.entity(e).insert(TileAnim {
                         frames: (0..4)
                             .map(|i| assets.cave.id(&format!("crystal_glow_{i}")))
@@ -530,7 +550,14 @@ pub fn paint(
                     } else {
                         "cave_mushrooms_1"
                     };
-                    tile(commands, &assets.cave, name, pos, Z_WALL + 0.2, Color::WHITE);
+                    tile(
+                        commands,
+                        &assets.cave,
+                        name,
+                        pos,
+                        Z_WALL + 0.2,
+                        Color::WHITE,
+                    );
                     spawn_glow(commands, assets, pos, 48.0, [0.4, 1.0, 0.8], 0.16, 0.05);
                 } else {
                     let name = if hash(x, y) < 0.5 {
@@ -560,7 +587,14 @@ pub fn paint(
                     continue;
                 };
                 let pos = dungeon::tile_center(x, y);
-                tile(commands, &assets.nature, "grass_0", pos, Z_FLOOR, gray(f * 0.8));
+                tile(
+                    commands,
+                    &assets.nature,
+                    "grass_0",
+                    pos,
+                    Z_FLOOR,
+                    gray(f * 0.8),
+                );
                 if pond(x, y) {
                     continue;
                 }
@@ -587,7 +621,14 @@ pub fn paint(
                     let at_pos = pos + jitter;
                     tile(commands, &assets.nature, "pine_10", at_pos, z, gray(f));
                     let tip = at_pos + Vec2::new(0.0, TILE);
-                    tile(commands, &assets.nature, "pine_00", tip, z + 0.0005, gray(f));
+                    tile(
+                        commands,
+                        &assets.nature,
+                        "pine_00",
+                        tip,
+                        z + 0.0005,
+                        gray(f),
+                    );
                 } else {
                     let name = if k < 0.8 { "tree_small" } else { "bush_0" };
                     tile(commands, &assets.nature, name, pos + jitter, z, gray(f));
@@ -611,7 +652,14 @@ pub fn paint(
                 }
                 let pos = dungeon::tile_center(x, y) + Vec2::new(-TILE / 2.0, TILE / 2.0);
                 let f = shade(d).unwrap_or(0.34);
-                tile(commands, &assets.nature, &water[mask - 1], pos, 0.2, gray(f));
+                tile(
+                    commands,
+                    &assets.nature,
+                    &water[mask - 1],
+                    pos,
+                    0.2,
+                    gray(f),
+                );
             }
         }
     }

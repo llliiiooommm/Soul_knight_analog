@@ -88,7 +88,6 @@ pub fn spawn_village(
     save: Res<SaveData>,
     mut hub: ResMut<Hub>,
 ) {
-    hub.from_village = false;
     commands.spawn((
         Sprite::from_image(server.load("game/village.png")),
         Transform::from_xyz(0.0, 0.0, 0.0),
@@ -108,7 +107,15 @@ pub fn spawn_village(
         (7.5, 5.5, 70.0, [1.0, 0.55, 0.3], 0.18, 0.1),
     ];
     for (x, y, size, rgb, alpha, flicker) in lights {
-        let glow = crate::game::scenery::spawn_glow(&mut commands, &assets, at(x, y), size, rgb, alpha, flicker);
+        let glow = crate::game::scenery::spawn_glow(
+            &mut commands,
+            &assets,
+            at(x, y),
+            size,
+            rgb,
+            alpha,
+            flicker,
+        );
         commands.entity(glow).insert(VillageRoot);
     }
     commands.spawn((
@@ -123,7 +130,12 @@ pub fn spawn_village(
         VillageRoot,
     ));
     // animated portal
-    for (name, x, y) in [("portal_00", 13.0, 2.0), ("portal_01", 14.0, 2.0), ("portal_10", 13.0, 3.0), ("portal_11", 14.0, 3.0)] {
+    for (name, x, y) in [
+        ("portal_00", 13.0, 2.0),
+        ("portal_01", 14.0, 2.0),
+        ("portal_10", 13.0, 3.0),
+        ("portal_11", 14.0, 3.0),
+    ] {
         let p = at(x, y);
         let frames = vec![
             assets.dungeon.id(name),
@@ -140,7 +152,11 @@ pub fn spawn_village(
                 ..default()
             },
             Transform::from_xyz(p.x, p.y, Z_DECAL),
-            TileAnim { frames, fps: 7.0, t: 0.0 },
+            TileAnim {
+                frames,
+                fps: 7.0,
+                t: 0.0,
+            },
             VillageRoot,
         ));
     }
@@ -167,14 +183,32 @@ pub fn spawn_village(
         name_tag(&mut commands, &assets, pos, tag);
     }
     // freed prisoners live here now
-    let homes = [(10.0, 10.5), (17.0, 10.5), (7.0, 10.5), (20.0, 7.8), (11.0, 7.0), (16.0, 12.0)];
-    for (i, &(x, y)) in homes.iter().take(save.meta.rescued.min(6) as usize).enumerate() {
-        let who = ["villager", "villager", "guard", "villager", "archer", "villager"][i];
+    let homes = [
+        (10.0, 10.5),
+        (17.0, 10.5),
+        (7.0, 10.5),
+        (20.0, 7.8),
+        (11.0, 7.0),
+        (16.0, 12.0),
+    ];
+    for (i, &(x, y)) in homes
+        .iter()
+        .take(save.meta.rescued.min(6) as usize)
+        .enumerate()
+    {
+        let who = [
+            "villager", "villager", "guard", "villager", "archer", "villager",
+        ][i];
         person(&mut commands, &assets, who, at(x, y));
     }
-    // the chosen hero
+    // the chosen hero: restore the saved spot when returning from a
+    // sub-screen, otherwise use the village start position
     let hero = HEROES[save.meta.hero.min(HEROES.len() - 1)].char;
-    if let Some(e) = person(&mut commands, &assets, hero, at(13.5, 9.0)) {
+    let hero_pos = hub.village_pos.unwrap_or_else(|| at(13.5, 9.0));
+    // this entry has consumed the remembered spot
+    hub.from_village = false;
+    hub.village_pos = None;
+    if let Some(e) = person(&mut commands, &assets, hero, hero_pos) {
         let tint = SKINS[save.meta.skin.min(SKINS.len() - 1)].1;
         commands.entity(e).insert(VillageHero);
         commands
@@ -186,7 +220,10 @@ pub fn spawn_village(
     let ready = QUESTS
         .iter()
         .enumerate()
-        .filter(|(i, q)| !save.meta.quests_claimed.contains(i) && crate::quests::progress(*i, &save.meta) >= q.target)
+        .filter(|(i, q)| {
+            !save.meta.quests_claimed.contains(i)
+                && crate::quests::progress(*i, &save.meta) >= q.target
+        })
         .count();
     let quests = if ready > 0 {
         format!(" · у старейшины наград: {ready}")
@@ -200,7 +237,13 @@ pub fn spawn_village(
         16.0,
         TEXT_GOLD,
     );
-    let hint = label(&mut commands, &assets, "WASD - ходить, E - действие, Esc - меню", 16.0, TEXT_MAIN);
+    let hint = label(
+        &mut commands,
+        &assets,
+        "WASD - ходить, E - действие, Esc - меню",
+        16.0,
+        TEXT_MAIN,
+    );
     commands.entity(hint).insert(VillageHint);
     commands
         .spawn((
@@ -288,7 +331,10 @@ pub fn village_update(
             **t = text.clone();
         }
     }
-    if near.map(|n| n.0) == Some(Spot::Portal) && save.meta.wins > 0 && keys.just_pressed(KeyCode::KeyQ) {
+    if near.map(|n| n.0) == Some(Spot::Portal)
+        && save.meta.wins > 0
+        && keys.just_pressed(KeyCode::KeyQ)
+    {
         save.meta.difficulty = (save.meta.difficulty + 1) % 3;
         save::persist(&save);
         sfx.write(SfxEvent::new("click"));
@@ -300,6 +346,8 @@ pub fn village_update(
         return;
     };
     hub.from_village = true;
+    // remember where the hero stood so every sub-screen returns him there
+    hub.village_pos = Some(new);
     sfx.write(SfxEvent::new("click"));
     match spot {
         Spot::Shop => next.set(GameState::Shop),

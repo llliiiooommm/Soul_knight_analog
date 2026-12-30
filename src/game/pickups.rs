@@ -138,6 +138,29 @@ pub fn spawn_chest(
     ));
 }
 
+/// Pick a nearby open tile for a revealed mimic, biased away from the player.
+/// Returning None lets a chest use its ordinary payout if the room is packed.
+fn safe_mimic_position(grid: &FloorGrid, chest: Vec2, player: Vec2) -> Option<Vec2> {
+    let away = (chest - player).try_normalize().unwrap_or(Vec2::X);
+    let (cx, cy) = crate::game::dungeon::world_to_tile(chest);
+    let min_player_gap = PLAYER_RADIUS + 6.0 + 4.0;
+    let mut best: Option<(f32, Vec2)> = None;
+    for ty in cy - 4..=cy + 4 {
+        for tx in cx - 4..=cx + 4 {
+            let pos = crate::game::dungeon::tile_center(tx, ty);
+            if grid.box_blocked(pos.x, pos.y, 5.0) || (pos - player).length() < min_player_gap {
+                continue;
+            }
+            let offset = pos - chest;
+            let score = offset.length_squared() - offset.dot(away) * 20.0;
+            if best.is_none_or(|(best_score, _)| score < best_score) {
+                best = Some((score, pos));
+            }
+        }
+    }
+    best.map(|(_, pos)| pos)
+}
+
 pub fn spawn_portal(commands: &mut Commands, assets: &GameAssets, pos: Vec2) {
     commands
         .spawn((
@@ -313,32 +336,46 @@ pub fn interact(
                     save.meta.chests_opened += 1;
                     stats.opened_chests.push(chest.id);
                     let pos = tf.translation.truncate();
-                    // some wooden and iron chests bite back
+                    // some wooden and iron chests bite back: the mimic reveals
+                    // itself with a shake/transform animation and a safe window
+                    // before its first (telegraphed) lunge
                     if chest.kind < 2 && rng.0.gen_bool(0.12) {
                         let (tx, ty) = crate::game::dungeon::world_to_tile(pos);
                         grid.set_solid(tx, ty, false);
-                        crate::game::enemies::spawn_enemy(
-                            &mut commands,
-                            &assets,
-                            crate::game::enemies::MIMIC,
-                            pos,
-                            chest.room,
-                            stats.floor,
-                            &mut rng.0,
-                            true,
-                        );
-                        crate::anim::spawn_effect(
-                            &mut commands,
-                            &assets,
-                            "smoke_puff",
-                            "puff",
-                            pos,
-                            1.5,
-                            Color::WHITE,
-                        );
-                        commands.entity(e).despawn();
-                        sfx.write(SfxEvent::new("boss_roar"));
-                        return;
+                        if let Some(mimic_pos) = safe_mimic_position(&grid, pos, pp) {
+                            let mimic = crate::game::enemies::spawn_enemy(
+                                &mut commands,
+                                &assets,
+                                crate::game::enemies::MIMIC,
+                                mimic_pos,
+                                chest.room,
+                                stats.floor,
+                                &mut rng.0,
+                                true,
+                            );
+                            commands.entity(mimic).insert((
+                                crate::game::enemies::MimicReveal {
+                                    t: 0.0,
+                                    origin: mimic_pos,
+                                },
+                                crate::game::floor::RoomKill(chest.room),
+                            ));
+                            crate::anim::spawn_effect(
+                                &mut commands,
+                                &assets,
+                                "smoke_puff",
+                                "puff",
+                                mimic_pos,
+                                1.5,
+                                Color::WHITE,
+                            );
+                            commands.entity(e).despawn();
+                            sfx.write(SfxEvent::new("boss_roar"));
+                            return;
+                        }
+                        // Keep the opened chest's collision and normal payout
+                        // when there is no safe nearby tile for a mimic.
+                        grid.set_solid(tx, ty, true);
                     }
                     if let Some(atlas) = &mut sprite.texture_atlas {
                         atlas.index = assets.dungeon.id(chest_tile(chest.kind, true));
@@ -386,5 +423,25 @@ pub fn interact(
                 next_floor.write(NextFloorEvent);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mimic_appears_on_an_open_tile_outside_the_player_hit_radius() {
+        let grid = FloorGrid {
+            w: 12,
+            h: 12,
+            solid: vec![false; 12 * 12],
+        };
+        let chest = crate::game::dungeon::tile_center(6, 6);
+        let player = chest;
+        let mimic = safe_mimic_position(&grid, chest, player).unwrap();
+        assert_ne!(mimic, chest);
+        assert!((mimic - player).length() >= PLAYER_RADIUS + 10.0);
+        assert!(!grid.box_blocked(mimic.x, mimic.y, 5.0));
     }
 }

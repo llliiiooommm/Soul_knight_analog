@@ -10,14 +10,54 @@ pub struct QuestDef {
 }
 
 pub const QUESTS: [QuestDef; 8] = [
-    QuestDef { name: "Охота на мимиков", desc: "Убейте 3 мимиков", reward: "питомец Призрак", target: 3 },
-    QuestDef { name: "Освободитель", desc: "Спасите 3 пленников", reward: "питомец Слизень", target: 3 },
-    QuestDef { name: "Гроза боссов", desc: "Победите 5 боссов", reward: "скин Золотой", target: 5 },
-    QuestDef { name: "Коллекционер", desc: "Найдите 8 реликвий", reward: "скин Теневой", target: 8 },
-    QuestDef { name: "Без царапины", desc: "Зачистите этаж без урона", reward: "скин Призрачный", target: 1 },
-    QuestDef { name: "Шахтёр", desc: "Соберите 40 монет на вагонетке", reward: "150 монет", target: 40 },
-    QuestDef { name: "Глубже", desc: "Дойдите до 10-го этажа", reward: "200 монет", target: 10 },
-    QuestDef { name: "Чемпион", desc: "Пройдите кампанию", reward: "скин Кровавый", target: 1 },
+    QuestDef {
+        name: "Охота на мимиков",
+        desc: "Убейте 3 мимиков",
+        reward: "питомец Призрак",
+        target: 3,
+    },
+    QuestDef {
+        name: "Освободитель",
+        desc: "Спасите 3 пленников",
+        reward: "питомец Слизень",
+        target: 3,
+    },
+    QuestDef {
+        name: "Гроза боссов",
+        desc: "Победите 5 боссов",
+        reward: "скин Золотой",
+        target: 5,
+    },
+    QuestDef {
+        name: "Коллекционер",
+        desc: "Найдите 8 реликвий",
+        reward: "скин Теневой",
+        target: 8,
+    },
+    QuestDef {
+        name: "Без царапины",
+        desc: "Зачистите этаж без урона",
+        reward: "скин Призрачный",
+        target: 1,
+    },
+    QuestDef {
+        name: "Шахтёр",
+        desc: "Соберите 40 монет на вагонетке",
+        reward: "150 монет",
+        target: 40,
+    },
+    QuestDef {
+        name: "Глубже",
+        desc: "Дойдите до 10-го этажа",
+        reward: "200 монет",
+        target: 10,
+    },
+    QuestDef {
+        name: "Чемпион",
+        desc: "Пройдите кампанию",
+        reward: "скин Кровавый",
+        target: 1,
+    },
 ];
 
 pub const SKINS: [(&str, [f32; 3]); 5] = [

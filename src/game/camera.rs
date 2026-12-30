@@ -31,6 +31,7 @@ pub fn camera_setup(mut commands: Commands) {
 
 /// Integer zoom: never above the base view zoom, and small enough that a
 /// whole room fits between the HUD panels (never below 1).
+#[cfg(test)]
 pub fn pick_zoom(w: f32, h: f32) -> i32 {
     pick_zoom_scaled(w, h, 1.0)
 }

@@ -21,7 +21,13 @@ pub struct Popup {
 #[derive(Component)]
 pub struct Water;
 
-pub fn spawn_popup(commands: &mut Commands, assets: &GameAssets, pos: Vec2, text: &str, color: Color) {
+pub fn spawn_popup(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    pos: Vec2,
+    text: &str,
+    color: Color,
+) {
     commands.spawn((
         Text2d::new(text.to_string()),
         TextFont {
@@ -65,9 +71,23 @@ pub fn damage_numbers(
         let pos = tf.translation.truncate() + Vec2::new(jitter, 9.0);
         let heavy = h.damage >= 16.0 || h.knockback >= 150.0;
         let color = if heavy { TEXT_GOLD } else { Color::WHITE };
-        spawn_popup(&mut commands, &assets, pos, &format!("{:.0}", h.damage.max(1.0)), color);
+        spawn_popup(
+            &mut commands,
+            &assets,
+            pos,
+            &format!("{:.0}", h.damage.max(1.0)),
+            color,
+        );
         if heavy {
-            crate::anim::spawn_effect(&mut commands, &assets, "status_stun", "loop", pos, 1.0, Color::WHITE);
+            crate::anim::spawn_effect(
+                &mut commands,
+                &assets,
+                "status_stun",
+                "loop",
+                pos,
+                1.0,
+                Color::WHITE,
+            );
         }
     }
 }
@@ -100,11 +120,25 @@ pub fn hit_stop(
         combo.stop = combo.stop.max(0.05);
         combo.chain += 1;
         combo.window = 2.5;
-        crate::anim::spawn_effect(&mut commands, &assets, "coin_glint", "loop", ev.pos, 1.4, Color::WHITE);
+        crate::anim::spawn_effect(
+            &mut commands,
+            &assets,
+            "coin_glint",
+            "loop",
+            ev.pos,
+            1.4,
+            Color::WHITE,
+        );
         if combo.chain >= 3 {
             let text = format!("КОМБО x{}", combo.chain);
-            spawn_popup(&mut commands, &assets, ev.pos + Vec2::new(0.0, 22.0), &text, Color::srgb(1.0, 0.55, 0.2));
-            if combo.chain % 5 == 0 {
+            spawn_popup(
+                &mut commands,
+                &assets,
+                ev.pos + Vec2::new(0.0, 22.0),
+                &text,
+                Color::srgb(1.0, 0.55, 0.2),
+            );
+            if combo.chain.is_multiple_of(5) {
                 stats.coins += 3;
             }
         }
@@ -140,13 +174,23 @@ pub fn footsteps(
         return;
     }
     state.1 = 0.28;
-    let wet = water.iter().any(|w| (w.translation.truncate() - pos).length() < 11.0);
+    let wet = water
+        .iter()
+        .any(|w| (w.translation.truncate() - pos).length() < 11.0);
     let (fx, anim) = if wet {
         ("water_splash", "splash")
     } else {
         ("dust_step", "puff")
     };
-    crate::anim::spawn_effect(&mut commands, &assets, fx, anim, pos + Vec2::new(0.0, -6.0), 1.0, Color::WHITE);
+    crate::anim::spawn_effect(
+        &mut commands,
+        &assets,
+        fx,
+        anim,
+        pos + Vec2::new(0.0, -6.0),
+        1.0,
+        Color::WHITE,
+    );
     let mut step = SfxEvent::new("step");
     step.vol = 0.3;
     sfx.write(step);

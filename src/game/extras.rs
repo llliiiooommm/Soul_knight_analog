@@ -334,10 +334,12 @@ pub fn barrels(
     // chain reaction
     for (_, mut barrel, tf) in &mut barrel_q {
         let pos = tf.translation.truncate();
-        if barrel.fuse.is_none() && blasts.iter().any(|b| {
-            let d = (*b - pos).length();
-            d > 1.0 && d < 48.0
-        }) {
+        if barrel.fuse.is_none()
+            && blasts.iter().any(|b| {
+                let d = (*b - pos).length();
+                d > 1.0 && d < 48.0
+            })
+        {
             barrel.fuse = Some(0.15);
         }
     }

@@ -25,9 +25,13 @@ struct DevMode {
 }
 
 fn parse_args() -> (DevMode, run::RunRequest) {
+    let args: Vec<String> = std::env::args().collect();
+    parse_args_from(&args)
+}
+
+fn parse_args_from(args: &[String]) -> (DevMode, run::RunRequest) {
     let mut dev = DevMode::default();
     let mut req = run::RunRequest::default();
-    let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -44,17 +48,62 @@ fn parse_args() -> (DevMode, run::RunRequest) {
                     i += 1;
                 }
             }
-            "--floor" => {
-                if let Some(v) = args.get(i + 1).and_then(|s| s.parse::<u8>().ok()) {
-                    req.cli_floor = v.min(2);
+            "--floor" => match args.get(i + 1).map(|s| (s, s.parse::<u8>())) {
+                Some((_, Ok(v))) if (1..=config::TOTAL_FLOORS).contains(&v) => {
+                    req.cli_floor = v - 1;
                     i += 1;
                 }
-            }
+                Some((raw, _)) if raw.starts_with("--") => {
+                    warn!("--floor: missing value before {raw}");
+                }
+                Some((raw, _)) => {
+                    warn!(
+                        "--floor {raw}: expected 1..={}, ignoring",
+                        config::TOTAL_FLOORS
+                    );
+                    i += 1;
+                }
+                None => warn!("--floor: missing value"),
+            },
             other => warn!("unknown argument: {other}"),
         }
         i += 1;
     }
     (dev, req)
+}
+
+#[cfg(test)]
+#[allow(clippy::items_after_test_module)]
+mod cli_tests {
+    use super::*;
+
+    fn args(values: &[&str]) -> Vec<String> {
+        std::iter::once("gunpowder_crypt")
+            .chain(values.iter().copied())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn floor_argument_accepts_first_and_last_campaign_floors() {
+        let (_, first) = parse_args_from(&args(&["--floor", "1"]));
+        let (_, last) = parse_args_from(&args(&["--floor", "15"]));
+        assert_eq!(first.cli_floor, 0);
+        assert_eq!(last.cli_floor, 14);
+    }
+
+    #[test]
+    fn invalid_floor_argument_is_ignored() {
+        for value in ["0", "16", "999999999999", "abc"] {
+            let (_, request) = parse_args_from(&args(&["--floor", value]));
+            assert_eq!(request.cli_floor, 0, "accepted invalid --floor {value}");
+        }
+        let (_, request) = parse_args_from(&args(&["--floor"]));
+        assert_eq!(request.cli_floor, 0);
+        let (dev, request) = parse_args_from(&args(&["--floor", "--auto"]));
+        assert_eq!(request.cli_floor, 0);
+        assert!(dev.auto, "invalid floor value swallowed the next option");
+    }
 }
 
 fn main() {
@@ -212,7 +261,10 @@ fn main() {
             OnExit(states::GameState::Achievements),
             states::despawn_with::<states::AchievementsRoot>,
         )
-        .add_systems(OnEnter(states::GameState::History), ui::history::spawn_history)
+        .add_systems(
+            OnEnter(states::GameState::History),
+            ui::history::spawn_history,
+        )
         .add_systems(
             OnExit(states::GameState::History),
             states::despawn_with::<states::HistoryRoot>,
@@ -270,10 +322,16 @@ fn main() {
         )
         .add_systems(
             Update,
-            (ui::codex::update_quests, ui::achievements::scroll_achievements)
+            (
+                ui::codex::update_quests,
+                ui::achievements::scroll_achievements,
+            )
                 .run_if(in_state(states::GameState::Quests)),
         )
-        .add_systems(OnEnter(states::GameState::Bestiary), ui::codex::spawn_bestiary)
+        .add_systems(
+            OnEnter(states::GameState::Bestiary),
+            ui::codex::spawn_bestiary,
+        )
         .add_systems(
             OnExit(states::GameState::Bestiary),
             states::despawn_with::<states::CodexRoot>,
@@ -304,16 +362,22 @@ fn main() {
                 anim::tick_animations,
                 anim::despawn_finished,
                 anim::fx_ttl,
-                ui::toast::spawn_toasts,
-                ui::toast::update_toasts,
-                run::check_achievements,
-                auto_pause,
-                audio::music,
-                ui::scale::auto_ui_scale,
-                ui::scale::animate_portraits,
+                (
+                    auto_pause,
+                    audio::music,
+                    ui::scale::auto_ui_scale,
+                    ui::scale::animate_portraits,
+                )
+                    .chain(),
                 esc_and_confirm,
                 screenshot_key,
                 dev_quit,
+                (
+                    run::check_achievements,
+                    ui::toast::spawn_toasts,
+                    ui::toast::update_toasts,
+                )
+                    .chain(),
             ),
         )
         // --- gameplay (virtual time is paused outside Playing) ---
@@ -361,6 +425,7 @@ fn main() {
                     game::camera::apply_shake,
                     run::on_enemy_died,
                     run::on_boss_died,
+                    run::record_player_position,
                     run::offer_upgrade,
                     run::next_floor,
                     run::run_ended,
@@ -446,6 +511,7 @@ fn reset_clear_color(mut clear: ResMut<ClearColor>) {
 
 fn reset_hub(mut hub: ResMut<ui::Hub>) {
     hub.from_village = false;
+    hub.village_pos = None;
 }
 
 fn auto_start(
@@ -477,7 +543,7 @@ fn esc_and_confirm(
             Playing => next.set(Paused),
             Paused => next.set(Playing),
             Settings => next.set(settings_return.0),
-            Achievements => next.set(Menu),
+            Achievements => next.set(if hub.from_village { Village } else { Menu }),
             Shop | History | Quests | Bestiary => {
                 next.set(if hub.from_village { Village } else { Menu })
             }
@@ -504,18 +570,28 @@ fn esc_and_confirm(
     }
 }
 
+/// F12 screenshots go to a user-writable folder next to the save data.
+fn screenshot_dir() -> std::path::PathBuf {
+    save::data_dir().join("screenshots")
+}
+
 fn screenshot_key(
     keys: Res<ButtonInput<KeyCode>>,
     keymap: Res<config::KeyMap>,
     mut commands: Commands,
 ) {
     if keys.just_pressed(keymap.screenshot) {
-        let _ = std::fs::create_dir_all("docs/screenshots");
+        let dir = screenshot_dir();
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            warn!("screenshot: cannot create {}: {e}", dir.display());
+            return;
+        }
         let ts = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis())
             .unwrap_or(0);
-        let path = format!("docs/screenshots/shot_{ts}.png");
+        let path = dir.join(format!("shot_{ts}.png"));
+        let path = path.to_string_lossy().into_owned();
         commands
             .spawn(Screenshot::primary_window())
             .observe(save_to_disk(path.clone()));

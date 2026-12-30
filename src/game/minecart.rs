@@ -3,7 +3,6 @@
 use crate::anim::FxTtl;
 use crate::assets::GameAssets;
 use crate::audio::SfxEvent;
-use crate::config::*;
 use crate::game::heroes::HEROES;
 use crate::save::{self, SaveData};
 use crate::states::{GameState, MineRoot};
@@ -74,7 +73,12 @@ pub fn spawn_mine(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
             };
             let mut sprite = cave_tile(&assets, name);
             sprite.color = Color::srgb(shade, shade, shade);
-            commands.spawn((sprite, Transform::from_xyz(x, y, 0.5), Mover::Rail, MineRoot));
+            commands.spawn((
+                sprite,
+                Transform::from_xyz(x, y, 0.5),
+                Mover::Rail,
+                MineRoot,
+            ));
         }
         if i % 7 == 3 {
             for (y, name) in [(72.0, "crystal_glow_0"), (-72.0, "cave_mushrooms_0")] {
@@ -84,7 +88,15 @@ pub fn spawn_mine(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
                     Mover::Rail,
                     MineRoot,
                 ));
-                let glow = crate::game::scenery::spawn_glow(&mut commands, &assets, Vec2::new(x, y), 80.0, [0.35, 0.65, 1.0], 0.2, 0.1);
+                let glow = crate::game::scenery::spawn_glow(
+                    &mut commands,
+                    &assets,
+                    Vec2::new(x, y),
+                    80.0,
+                    [0.35, 0.65, 1.0],
+                    0.2,
+                    0.1,
+                );
                 commands.entity(glow).insert((Mover::Rail, MineRoot));
             }
         }
@@ -111,7 +123,14 @@ pub fn spawn_mine(mut commands: Commands, assets: Res<GameAssets>, save: Res<Sav
         }
     }
     let hero = HEROES[save.meta.hero.min(HEROES.len() - 1)].char;
-    if let Some(e) = crate::anim::spawn_character(&mut commands, &assets, hero, Vec2::new(CART_X, 6.0), 6.0, 1.0) {
+    if let Some(e) = crate::anim::spawn_character(
+        &mut commands,
+        &assets,
+        hero,
+        Vec2::new(CART_X, 6.0),
+        6.0,
+        1.0,
+    ) {
         commands.entity(e).insert((Cart(8.0), MineRoot));
     }
     commands.spawn((
@@ -174,8 +193,18 @@ pub fn mine_update(
     run.shot_t -= dt;
     if (mouse.pressed(MouseButton::Left) || keys.pressed(KeyCode::Space)) && run.shot_t <= 0.0 {
         run.shot_t = 0.3;
-        if let Some(e) = crate::anim::spawn_effect(&mut commands, &assets, "arrow", "fly_right", Vec2::new(CART_X + 14.0, y), 1.0, Color::WHITE) {
-            commands.entity(e).insert((Mover::Bolt, FxTtl(1.5), MineRoot));
+        if let Some(e) = crate::anim::spawn_effect(
+            &mut commands,
+            &assets,
+            "arrow",
+            "fly_right",
+            Vec2::new(CART_X + 14.0, y),
+            1.0,
+            Color::WHITE,
+        ) {
+            commands
+                .entity(e)
+                .insert((Mover::Bolt, FxTtl(1.5), MineRoot));
         }
         sfx.write(SfxEvent::new("shoot_rifle"));
     }
@@ -189,18 +218,33 @@ pub fn mine_update(
         let pos = Vec2::new(410.0, lane);
         match rng.gen_range(0..10) {
             0..=3 => {
-                let name = if rng.gen_bool(0.5) { "stalagmite_0" } else { "ore_iron" };
-                commands.spawn((cave_tile(&assets, name), Transform::from_xyz(pos.x, pos.y, 5.0), Mover::Rock, MineRoot));
+                let name = if rng.gen_bool(0.5) {
+                    "stalagmite_0"
+                } else {
+                    "ore_iron"
+                };
+                commands.spawn((
+                    cave_tile(&assets, name),
+                    Transform::from_xyz(pos.x, pos.y, 5.0),
+                    Mover::Rock,
+                    MineRoot,
+                ));
             }
             4..=6 => {
-                if let Some(e) = crate::anim::spawn_character(&mut commands, &assets, "bat", pos, 6.0, 1.0) {
+                if let Some(e) =
+                    crate::anim::spawn_character(&mut commands, &assets, "bat", pos, 6.0, 1.0)
+                {
                     commands.entity(e).insert((Mover::Bat, MineRoot));
                 }
             }
             _ => {
                 let (image, atlas) = assets.icon_atlas("coin_gold");
                 commands.spawn((
-                    Sprite { image, texture_atlas: Some(atlas), ..default() },
+                    Sprite {
+                        image,
+                        texture_atlas: Some(atlas),
+                        ..default()
+                    },
                     Transform::from_xyz(pos.x, pos.y, 5.0).with_scale(Vec3::splat(0.8)),
                     Mover::Coin,
                     MineRoot,
@@ -234,7 +278,15 @@ pub fn mine_update(
             } else {
                 run.lives -= 1;
                 sfx.write(SfxEvent::new("hurt"));
-                crate::anim::spawn_effect(&mut commands, &assets, "explosion_small", "explode", p, 1.2, Color::WHITE);
+                crate::anim::spawn_effect(
+                    &mut commands,
+                    &assets,
+                    "explosion_small",
+                    "explode",
+                    p,
+                    1.2,
+                    Color::WHITE,
+                );
             }
             gone.push(e);
             commands.entity(e).despawn();
@@ -254,7 +306,15 @@ pub fn mine_update(
             commands.entity(bolt).despawn();
             run.coins += 1;
             sfx.write(SfxEvent::new("enemy_die"));
-            crate::anim::spawn_effect(&mut commands, &assets, "smoke_puff", "puff", p, 1.0, Color::WHITE);
+            crate::anim::spawn_effect(
+                &mut commands,
+                &assets,
+                "smoke_puff",
+                "puff",
+                p,
+                1.0,
+                Color::WHITE,
+            );
         }
     }
     if run.lives <= 0 || run.t >= DURATION {

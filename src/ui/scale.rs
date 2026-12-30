@@ -53,10 +53,7 @@ pub struct PortraitAnim {
     pub t: f32,
 }
 
-pub fn animate_portraits(
-    time: Res<Time<Real>>,
-    mut q: Query<(&mut PortraitAnim, &mut ImageNode)>,
-) {
+pub fn animate_portraits(time: Res<Time<Real>>, mut q: Query<(&mut PortraitAnim, &mut ImageNode)>) {
     for (mut anim, mut image) in &mut q {
         if anim.frames.is_empty() {
             continue;

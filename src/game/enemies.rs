@@ -20,23 +20,41 @@ use rand::Rng;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Behavior {
     Chaser,
-    Shooter { range: f32, interval: f32 },
-    Dasher { interval: f32 },
-    Radial { interval: f32, count: u8 },
+    Shooter {
+        range: f32,
+        interval: f32,
+    },
+    Dasher {
+        interval: f32,
+    },
+    Radial {
+        interval: f32,
+        count: u8,
+    },
     Heavy,
     Phaser,
     /// marks the ground under the player, then it explodes
-    Caster { interval: f32 },
+    Caster {
+        interval: f32,
+    },
     /// teleports behind the player and lunges
-    Blink { interval: f32 },
+    Blink {
+        interval: f32,
+    },
     /// keeps away and calls rats
-    Summoner { interval: f32 },
+    Summoner {
+        interval: f32,
+    },
     /// runs up and blows itself up
     Bomber,
     /// aims along a visible line, then fires a very fast arrow
-    Sniper { interval: f32 },
+    Sniper {
+        interval: f32,
+    },
     /// heals nearby enemies (see healer_pulse)
-    Healer { interval: f32 },
+    Healer {
+        interval: f32,
+    },
     /// bursts into small slimes on death
     Splitter,
 }
@@ -104,9 +122,25 @@ pub const ENEMY_DEFS: [EnemyDef; 19] = [
     ),
     EnemyDef {
         radius: 5.0,
-        ..foe("Нетопырь", "bat", 6.0, 85.0, 1, (0, 1), Behavior::Dasher { interval: 2.2 })
+        ..foe(
+            "Нетопырь",
+            "bat",
+            6.0,
+            85.0,
+            1,
+            (0, 1),
+            Behavior::Dasher { interval: 2.2 },
+        )
     },
-    foe("Костяк", "skeleton", 18.0, 50.0, 3, (0, 1), Behavior::Chaser),
+    foe(
+        "Костяк",
+        "skeleton",
+        18.0,
+        50.0,
+        3,
+        (0, 1),
+        Behavior::Chaser,
+    ),
     foe("Призрак", "ghost", 14.0, 38.0, 2, (0, 1), Behavior::Phaser),
     foe(
         "Споровик",
@@ -124,31 +158,111 @@ pub const ENEMY_DEFS: [EnemyDef; 19] = [
         radius: 5.0,
         ..foe("Крыса", "rat", 7.0, 95.0, 1, (0, 1), Behavior::Chaser)
     },
-    foe("Волк", "wolf", 16.0, 80.0, 3, (0, 1), Behavior::Dasher { interval: 2.6 }),
+    foe(
+        "Волк",
+        "wolf",
+        16.0,
+        80.0,
+        3,
+        (0, 1),
+        Behavior::Dasher { interval: 2.6 },
+    ),
     foe("Паук", "spider", 12.0, 70.0, 2, (0, 1), Behavior::Chaser),
     EnemyDef {
         scale: 1.5,
         radius: 6.0,
         ..foe("Голем", "golem", 45.0, 30.0, 4, (1, 3), Behavior::Heavy)
     },
-    foe("Пиромант", "pyro", 14.0, 45.0, 2, (0, 1), Behavior::Caster { interval: 2.8 }),
-    foe("Ассасин", "assassin", 14.0, 62.0, 3, (0, 1), Behavior::Blink { interval: 3.2 }),
-    foe("Некромант", "necro", 24.0, 40.0, 2, (1, 2), Behavior::Summoner { interval: 4.5 }),
-    foe("Крыса-подрывник", "bomber", 9.0, 78.0, 1, (0, 1), Behavior::Bomber),
-    foe("Снайпер", "sniper", 12.0, 50.0, 2, (0, 1), Behavior::Sniper { interval: 3.2 }),
+    foe(
+        "Пиромант",
+        "pyro",
+        14.0,
+        45.0,
+        2,
+        (0, 1),
+        Behavior::Caster { interval: 2.8 },
+    ),
+    foe(
+        "Ассасин",
+        "assassin",
+        14.0,
+        62.0,
+        3,
+        (0, 1),
+        Behavior::Blink { interval: 3.2 },
+    ),
+    foe(
+        "Некромант",
+        "necro",
+        24.0,
+        40.0,
+        2,
+        (1, 2),
+        Behavior::Summoner { interval: 4.5 },
+    ),
+    foe(
+        "Крыса-подрывник",
+        "bomber",
+        9.0,
+        78.0,
+        1,
+        (0, 1),
+        Behavior::Bomber,
+    ),
+    foe(
+        "Снайпер",
+        "sniper",
+        12.0,
+        50.0,
+        2,
+        (0, 1),
+        Behavior::Sniper { interval: 3.2 },
+    ),
     EnemyDef {
         scale: 1.5,
         radius: 7.0,
-        ..foe("Большой слизень", "dark_slime", 30.0, 32.0, 3, (0, 1), Behavior::Splitter)
+        ..foe(
+            "Большой слизень",
+            "dark_slime",
+            30.0,
+            32.0,
+            3,
+            (0, 1),
+            Behavior::Splitter,
+        )
     },
-    foe("Жрец", "priest", 20.0, 42.0, 1, (1, 2), Behavior::Healer { interval: 3.0 }),
+    foe(
+        "Жрец",
+        "priest",
+        20.0,
+        42.0,
+        1,
+        (1, 2),
+        Behavior::Healer { interval: 3.0 },
+    ),
     EnemyDef {
         radius: 7.0,
-        ..foe("Мимик", "mimic", 45.0, 70.0, 3, (6, 10), Behavior::Dasher { interval: 1.8 })
+        ..foe(
+            "Мимик",
+            "mimic",
+            45.0,
+            70.0,
+            3,
+            (6, 10),
+            Behavior::Dasher { interval: 1.8 },
+        )
     },
     EnemyDef {
         radius: 5.0,
-        ..foe("Слизнёк", "dark_slime", 5.0, 62.0, 1, (0, 0), Behavior::Chaser)
+        ..foe(
+            "Слизнёк",
+            "dark_slime",
+            5.0,
+            62.0,
+            1,
+            (0, 0),
+            Behavior::Chaser,
+        )
     },
 ];
 
@@ -218,6 +332,40 @@ pub struct Dying;
 /// summoned and split enemies drop no coins (no farming)
 #[derive(Component)]
 pub struct NoLoot;
+
+/// A chest revealed as a mimic: it shakes, transforms and only then attacks.
+/// While present the mimic deals no contact damage and cannot dash.
+#[derive(Component)]
+pub struct MimicReveal {
+    pub t: f32,
+    pub origin: Vec2,
+}
+
+/// total reveal time: shake -> transform -> ready (safe window)
+pub const MIMIC_REVEAL_TIME: f32 = 1.15;
+/// first lunge comes shortly after the reveal, never instantly
+pub const MIMIC_FIRST_ATTACK_DELAY: f32 = 0.6;
+/// dash telegraph shared by all Dasher enemies (windup before the lunge)
+pub const DASHER_WINDUP: f32 = 0.4;
+/// golem stomp telegraph
+pub const HEAVY_WINDUP: f32 = 0.6;
+
+fn contact_allowed(behavior: Behavior, windup_t: f32, mimic_revealing: bool) -> bool {
+    !mimic_revealing && !(matches!(behavior, Behavior::Dasher { .. }) && windup_t > 0.0)
+}
+
+/// red aim line in the sniper style: shows the locked dash direction
+fn spawn_dash_line(commands: &mut Commands, pos: Vec2, aim: Vec2, len: f32, ttl: f32) {
+    let mid = pos + aim * (len / 2.0);
+    commands.spawn((
+        Sprite::from_color(Color::srgba(1.0, 0.25, 0.2, 0.55), Vec2::new(len, 1.0)),
+        Transform::from_xyz(mid.x, mid.y, Z_PROJ)
+            .with_rotation(Quat::from_rotation_z(aim.y.atan2(aim.x))),
+        FxTtl(ttl),
+        RunEntity,
+        FloorEntity,
+    ));
+}
 
 pub fn spawn_enemy(
     commands: &mut Commands,
@@ -324,6 +472,7 @@ pub fn set_dir_anim(st: &mut crate::anim::AnimState, character: &str, moving: bo
     st.set(&anim);
 }
 
+#[allow(clippy::type_complexity)]
 pub fn enemy_ai(
     time: Res<Time>,
     grid: Res<FloorGrid>,
@@ -333,6 +482,7 @@ pub fn enemy_ai(
     player_q: Query<&Transform, With<Player>>,
     mut q: Query<
         (
+            Entity,
             &mut Enemy,
             &mut Transform,
             &mut crate::anim::AnimState,
@@ -340,6 +490,7 @@ pub fn enemy_ai(
             Option<&Elite>,
             &mut Sprite,
             &mut Health,
+            Option<&mut MimicReveal>,
         ),
         (
             Without<Dying>,
@@ -361,7 +512,7 @@ pub fn enemy_ai(
     let dt = time.delta_secs().min(0.05);
     // from the third act on, the old foes get new tricks
     let veteran = stats.floor >= 6;
-    for (mut en, mut tf, mut st, mut kb, elite, mut sprite, mut hp) in &mut q {
+    for (entity, mut en, mut tf, mut st, mut kb, elite, mut sprite, mut hp, reveal) in &mut q {
         let def = &ENEMY_DEFS[en.def];
         let mut pos = tf.translation.truncate();
         let to_player = pp - pos;
@@ -374,6 +525,31 @@ pub fn enemy_ai(
         en.attack_t -= dt * attack_rate;
         if !en.active {
             set_dir_anim(&mut st, def.char, false, Vec2::X);
+            continue;
+        }
+        let mimic_revealing = reveal.is_some();
+        // a freshly revealed mimic shakes, transforms and gets ready: it is
+        // harmless during this window and its first lunge is delayed
+        if let Some(mut rv) = reveal {
+            rv.t += dt;
+            let base = rv.origin;
+            if rv.t < 0.5 {
+                // suspicious chest: rattle in place
+                tf.translation.x = base.x + (rv.t * 45.0).sin() * 1.5;
+                st.set("idle");
+            } else if rv.t < MIMIC_REVEAL_TIME {
+                // transformation: alternate chest / open-maw frames
+                tf.translation.x = base.x;
+                st.set(if (rv.t * 12.0) as i32 % 2 == 0 {
+                    "idle"
+                } else {
+                    "move"
+                });
+            } else {
+                tf.translation.x = base.x;
+                commands.entity(entity).remove::<MimicReveal>();
+                en.attack_t = MIMIC_FIRST_ATTACK_DELAY;
+            }
             continue;
         }
         if en.frozen_t > 0.0 {
@@ -398,25 +574,45 @@ pub fn enemy_ai(
             Behavior::Phaser | Behavior::Splitter => wish = dir,
             Behavior::Heavy => {
                 wish = dir;
-                if dist < 36.0 && en.attack_t <= 0.0 {
-                    en.attack_t = 2.2;
-                    crate::anim::spawn_effect(
-                        &mut commands,
-                        &assets,
-                        "explosion_small",
-                        "explode",
-                        pos,
-                        2.0,
-                        Color::WHITE,
-                    );
-                    shake.write(super::ShakeEvent { amount: 4.0 });
-                    sfx.write(SfxEvent::new("explosion"));
-                    if dist < 40.0 {
-                        dmg.write(DamagePlayerEvent {
-                            amount: 4,
-                            source: pos,
-                        });
+                if en.windup_t > 0.0 {
+                    // stomp telegraph: flash red, then the blast lands
+                    en.windup_t -= dt;
+                    moving = false;
+                    flash = true;
+                    wish = Vec2::ZERO;
+                    if en.windup_t <= 0.0 {
+                        crate::anim::spawn_effect(
+                            &mut commands,
+                            &assets,
+                            "explosion_small",
+                            "explode",
+                            pos,
+                            2.0,
+                            Color::WHITE,
+                        );
+                        shake.write(super::ShakeEvent { amount: 4.0 });
+                        sfx.write(SfxEvent::new("explosion"));
+                        if dist < 40.0 {
+                            dmg.write(DamagePlayerEvent {
+                                amount: 4,
+                                source: pos,
+                            });
+                        }
                     }
+                } else if dist < 36.0 && en.attack_t <= 0.0 {
+                    en.attack_t = 2.2;
+                    en.windup_t = HEAVY_WINDUP;
+                    // warning ring in the shared hazard style before the stomp
+                    spawn_hazard(
+                        &mut commands,
+                        &tex,
+                        pos,
+                        40.0,
+                        HEAVY_WINDUP,
+                        0,
+                        0.0,
+                        Color::srgb(1.0, 0.5, 0.2),
+                    );
                 }
             }
             Behavior::Shooter { range, interval } => {
@@ -452,15 +648,27 @@ pub fn enemy_ai(
                 }
             }
             Behavior::Dasher { interval } => {
-                if en.dash_t > 0.0 {
-                    en.dash_t -= dt;
-                    wish = en.dash_dir * 2.8;
-                } else {
-                    wish = dir * 0.8;
-                    if en.attack_t <= 0.0 && dist < 150.0 {
-                        en.attack_t = interval;
-                        en.dash_t = 0.3;
+                if en.windup_t > 0.0 {
+                    // crouch + red flash; the aim tracks the player, then locks
+                    let before = en.windup_t;
+                    en.windup_t -= dt;
+                    moving = false;
+                    flash = true;
+                    wish = Vec2::ZERO;
+                    if before > DASHER_WINDUP * 0.4 {
                         en.dash_dir = dir;
+                    }
+                    if before > DASHER_WINDUP * 0.4 && en.windup_t <= DASHER_WINDUP * 0.4 {
+                        spawn_dash_line(
+                            &mut commands,
+                            pos,
+                            en.dash_dir,
+                            120.0,
+                            DASHER_WINDUP * 0.4 + 0.05,
+                        );
+                    }
+                    if en.windup_t <= 0.0 {
+                        en.dash_t = 0.3;
                         crate::anim::spawn_effect(
                             &mut commands,
                             &assets,
@@ -470,6 +678,16 @@ pub fn enemy_ai(
                             1.0,
                             Color::WHITE,
                         );
+                    }
+                } else if en.dash_t > 0.0 {
+                    en.dash_t -= dt;
+                    wish = en.dash_dir * 2.8;
+                } else {
+                    wish = dir * 0.8;
+                    if en.attack_t <= 0.0 && dist < 150.0 {
+                        en.attack_t = interval;
+                        en.windup_t = DASHER_WINDUP;
+                        en.dash_dir = dir;
                     }
                 }
             }
@@ -756,7 +974,9 @@ pub fn enemy_ai(
                 Color::srgb(def.tint[0], def.tint[1], def.tint[2])
             };
         }
-        if dist < en.radius + PLAYER_RADIUS + 1.0 {
+        if contact_allowed(def.behavior, en.windup_t, mimic_revealing)
+            && dist < en.radius + PLAYER_RADIUS + 1.0
+        {
             dmg.write(DamagePlayerEvent {
                 amount: en.contact,
                 source: pos,
@@ -947,5 +1167,25 @@ pub fn dying_cleanup(
             );
             commands.entity(e).despawn();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dash_windup_and_mimic_reveal_are_contact_safe() {
+        assert!(!contact_allowed(
+            Behavior::Dasher { interval: 1.0 },
+            DASHER_WINDUP,
+            false
+        ));
+        assert!(contact_allowed(
+            Behavior::Dasher { interval: 1.0 },
+            0.0,
+            false
+        ));
+        assert!(!contact_allowed(Behavior::Heavy, 0.0, true));
     }
 }

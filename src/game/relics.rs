@@ -17,6 +17,7 @@ use crate::game::projectiles::{ExplosionEvent, HitEnemyEvent};
 use crate::game::{BossDiedEvent, EnemyDiedEvent, RunRng};
 use crate::save::{SaveData, BESTIARY_SIZE};
 use crate::states::{FloorEntity, RunEntity};
+use crate::ui::{label, ui_panel, TEXT_GOLD, TEXT_MAIN};
 use bevy::prelude::*;
 use rand::rngs::StdRng;
 use rand::Rng;
@@ -37,14 +38,46 @@ pub const STORM: u8 = 6;
 pub const HEART: u8 = 7;
 
 pub const RELICS: [RelicDef; 8] = [
-    RelicDef { name: "Корона жадности", desc: "враги роняют больше монет", icon: "crown" },
-    RelicDef { name: "Кольцо вампира", desc: "каждые 10 убийств +1 ХП", icon: "ring_gold_ruby" },
-    RelicDef { name: "Огненный след", desc: "рывок оставляет пламя", icon: "rune_fire" },
-    RelicDef { name: "Перо феникса", desc: "один раз воскрешает", icon: "feather" },
-    RelicDef { name: "Череп охотника", desc: "+30% урона боссам и элите", icon: "skull" },
-    RelicDef { name: "Песочные часы", desc: "способность на 35% чаще", icon: "hourglass" },
-    RelicDef { name: "Камень грозы", desc: "убийства бьют молнией", icon: "rune_storm" },
-    RelicDef { name: "Взрывное сердце", desc: "враги взрываются", icon: "gem_heart_locket" },
+    RelicDef {
+        name: "Корона жадности",
+        desc: "враги роняют больше монет",
+        icon: "crown",
+    },
+    RelicDef {
+        name: "Кольцо вампира",
+        desc: "каждые 10 убийств +1 ХП",
+        icon: "ring_gold_ruby",
+    },
+    RelicDef {
+        name: "Огненный след",
+        desc: "рывок оставляет пламя",
+        icon: "rune_fire",
+    },
+    RelicDef {
+        name: "Перо феникса",
+        desc: "один раз воскрешает",
+        icon: "feather",
+    },
+    RelicDef {
+        name: "Череп охотника",
+        desc: "+30% урона боссам и элите",
+        icon: "skull",
+    },
+    RelicDef {
+        name: "Песочные часы",
+        desc: "способность на 35% чаще",
+        icon: "hourglass",
+    },
+    RelicDef {
+        name: "Камень грозы",
+        desc: "убийства бьют молнией",
+        icon: "rune_storm",
+    },
+    RelicDef {
+        name: "Взрывное сердце",
+        desc: "враги взрываются",
+        icon: "gem_heart_locket",
+    },
 ];
 
 #[derive(Component)]
@@ -63,6 +96,11 @@ pub struct Cage {
 pub struct Cracked;
 #[derive(Component)]
 pub struct Obelisk;
+
+/// UI card with the exact curse terms, shown while the player stands at the
+/// obelisk and has not accepted the deal yet (one at a time).
+#[derive(Component)]
+pub struct DealCard;
 
 /// ids stored in `opened_chests` so freed prisoners stay free
 const CAGE_ID: usize = 3000;
@@ -97,7 +135,9 @@ fn tile(commands: &mut Commands, assets: &GameAssets, name: &str, pos: Vec2, z: 
 
 /// a random relic the hero does not have yet
 pub fn random_relic(owned: &[u8], rng: &mut StdRng) -> Option<u8> {
-    let pool: Vec<u8> = (0..RELICS.len() as u8).filter(|i| !owned.contains(i)).collect();
+    let pool: Vec<u8> = (0..RELICS.len() as u8)
+        .filter(|i| !owned.contains(i))
+        .collect();
     if pool.is_empty() {
         None
     } else {
@@ -114,7 +154,15 @@ pub fn spawn_relic(commands: &mut Commands, assets: &GameAssets, pos: Vec2, id: 
         RunEntity,
         FloorEntity,
     ));
-    crate::anim::spawn_effect(commands, assets, "level_up", "burst", pos, 1.0, Color::WHITE);
+    crate::anim::spawn_effect(
+        commands,
+        assets,
+        "level_up",
+        "burst",
+        pos,
+        1.0,
+        Color::WHITE,
+    );
 }
 
 /// decor, prisoner cage, cracked stone: called after the floor is built
@@ -137,10 +185,28 @@ pub fn decorate_floor(
         if forest || BIOMES[state.biome].cave {
             continue;
         }
-        tile(commands, assets, "cobweb_tl", dungeon::tile_center(x0, y0), Z_DECAL);
-        tile(commands, assets, "cobweb_tr", dungeon::tile_center(x1, y0), Z_DECAL);
+        tile(
+            commands,
+            assets,
+            "cobweb_tl",
+            dungeon::tile_center(x0, y0),
+            Z_DECAL,
+        );
+        tile(
+            commands,
+            assets,
+            "cobweb_tr",
+            dungeon::tile_center(x1, y0),
+            Z_DECAL,
+        );
         if rng.gen_bool(0.5) {
-            let e = tile(commands, assets, "candles", dungeon::tile_center(x0 + 1, y0), Z_DECAL);
+            let e = tile(
+                commands,
+                assets,
+                "candles",
+                dungeon::tile_center(x0 + 1, y0),
+                Z_DECAL,
+            );
             commands.entity(e).insert(TileAnim {
                 frames: vec![
                     assets.dungeon.id("candles"),
@@ -153,11 +219,33 @@ pub fn decorate_floor(
         }
         if room.kind == RoomKind::Boss {
             // a throne and banners for the master of the floor
-            tile(commands, assets, "throne_top", dungeon::tile_center(cx, y0 - 1), Z_WALL + 0.2);
-            tile(commands, assets, "throne_bottom", dungeon::tile_center(cx, y0), Z_DECAL);
+            tile(
+                commands,
+                assets,
+                "throne_top",
+                dungeon::tile_center(cx, y0 - 1),
+                Z_WALL + 0.2,
+            );
+            tile(
+                commands,
+                assets,
+                "throne_bottom",
+                dungeon::tile_center(cx, y0),
+                Z_DECAL,
+            );
             for dx in [-4, -2, 2, 4] {
-                let name = if dx % 4 == 0 { "banner_skull" } else { "banner_red" };
-                tile(commands, assets, name, dungeon::tile_center(cx + dx, y0 - 1), Z_WALL + 0.1);
+                let name = if dx % 4 == 0 {
+                    "banner_skull"
+                } else {
+                    "banner_red"
+                };
+                tile(
+                    commands,
+                    assets,
+                    name,
+                    dungeon::tile_center(cx + dx, y0 - 1),
+                    Z_WALL + 0.1,
+                );
             }
         }
     }
@@ -218,7 +306,14 @@ pub fn decorate_floor(
             if let Some(pos) = free_in(room, &mut *rng) {
                 let e = tile(commands, assets, "cage", pos, Z_PICKUP);
                 commands.entity(e).insert(Cage { room });
-                crate::anim::spawn_character(commands, assets, "villager", pos, Z_PICKUP - 0.1, 1.0);
+                crate::anim::spawn_character(
+                    commands,
+                    assets,
+                    "villager",
+                    pos,
+                    Z_PICKUP - 0.1,
+                    1.0,
+                );
             }
         }
     }
@@ -228,7 +323,13 @@ pub fn decorate_floor(
         if let Some(pos) = free_in(room, &mut *rng) {
             let e = tile(commands, assets, "pillar_broken", pos, Z_PROP + 0.1);
             commands.entity(e).insert(Cracked);
-            let barrel = tile(commands, assets, "barrel", pos + Vec2::new(16.0, 0.0), Z_PROP);
+            let barrel = tile(
+                commands,
+                assets,
+                "barrel",
+                pos + Vec2::new(16.0, 0.0),
+                Z_PROP,
+            );
             commands
                 .entity(barrel)
                 .insert(crate::game::extras::Barrel { fuse: None })
@@ -263,7 +364,13 @@ pub fn relic_pickup(
         if keys.just_pressed(keymap.interact) && !stats.relics.contains(&drop.id) {
             stats.relics.push(drop.id);
             save.meta.relics_found += 1;
-            spawn_popup(&mut commands, &assets, pp + Vec2::new(0.0, 18.0), def.name, Color::srgb(1.0, 0.85, 0.3));
+            spawn_popup(
+                &mut commands,
+                &assets,
+                pp + Vec2::new(0.0, 18.0),
+                def.name,
+                Color::srgb(1.0, 0.85, 0.3),
+            );
             commands.entity(e).despawn();
             sfx.write(SfxEvent::new("achievement"));
             break;
@@ -307,9 +414,9 @@ pub fn relic_effects(
             }
         }
         if stats.relics.contains(&STORM) && rng.0.gen_bool(0.25) {
-            let next = enemies
-                .iter()
-                .find(|(_, t, en)| en.active && (t.translation.truncate() - ev.pos).length() < 90.0);
+            let next = enemies.iter().find(|(_, t, en)| {
+                en.active && (t.translation.truncate() - ev.pos).length() < 90.0
+            });
             if let Some((target, t, _)) = next {
                 hits.write(HitEnemyEvent {
                     target,
@@ -318,7 +425,15 @@ pub fn relic_effects(
                     knockback: 0.0,
                     procs: false,
                 });
-                crate::anim::spawn_effect(&mut commands, &assets, "lightning_strike", "strike", t.translation.truncate(), 1.2, Color::WHITE);
+                crate::anim::spawn_effect(
+                    &mut commands,
+                    &assets,
+                    "lightning_strike",
+                    "strike",
+                    t.translation.truncate(),
+                    1.2,
+                    Color::WHITE,
+                );
             }
         }
         if stats.relics.contains(&HEART) {
@@ -374,7 +489,15 @@ pub fn fire_trail(
         let pos = tf.translation.truncate();
         if stats.relics.contains(&FIRE_TRAIL) && pl.dash_t > 0.0 && (pos - *last).length() > 9.0 {
             *last = pos;
-            if let Some(e) = crate::anim::spawn_effect(&mut commands, &assets, "status_burn", "loop", pos, 1.3, Color::WHITE) {
+            if let Some(e) = crate::anim::spawn_effect(
+                &mut commands,
+                &assets,
+                "status_burn",
+                "loop",
+                pos,
+                1.3,
+                Color::WHITE,
+            ) {
                 commands.entity(e).insert((Flame { tick: 0.0 }, FxTtl(1.6)));
             }
         }
@@ -436,7 +559,13 @@ pub fn break_cracked(
         if let Some(id) = random_relic(&stats.relics, &mut rng.0) {
             spawn_relic(&mut commands, &assets, pos, id);
         }
-        spawn_popup(&mut commands, &assets, pos + Vec2::new(0.0, 14.0), "Тайник!", Color::srgb(0.6, 1.0, 0.9));
+        spawn_popup(
+            &mut commands,
+            &assets,
+            pos + Vec2::new(0.0, 14.0),
+            "Тайник!",
+            Color::srgb(0.6, 1.0, 0.9),
+        );
         sfx.write(SfxEvent::new("chest_open"));
     }
 }
@@ -453,9 +582,14 @@ pub fn interact_extras(
     player_q: Query<&Transform, With<Player>>,
     cages: Query<(Entity, &Cage, &Transform)>,
     obelisks: Query<(Entity, &Transform), With<Obelisk>>,
+    cards: Query<Entity, With<DealCard>>,
     mut hint: ResMut<HudHint>,
     mut sfx: EventWriter<SfxEvent>,
 ) {
+    // the terms card lives only while the player is at an unaccepted obelisk
+    for e in &cards {
+        commands.entity(e).despawn();
+    }
     let Ok(player) = player_q.single() else {
         return;
     };
@@ -473,7 +607,16 @@ pub fn interact_extras(
             save.meta.rescued += 1;
             stats.coins += 20;
             stats.opened_chests.push(CAGE_ID + cage.room);
-            spawn_popup(&mut commands, &assets, pp + Vec2::new(0.0, 18.0), "Спасибо! Жду в деревне", Color::srgb(0.7, 1.0, 0.6));
+            // persist right away: a crash must not undo the rescue, and the
+            // CAGE_ID marker keeps this cell from paying out a second time
+            crate::run::checkpoint(&mut save, &stats, &state, Some(pp));
+            spawn_popup(
+                &mut commands,
+                &assets,
+                pp + Vec2::new(0.0, 18.0),
+                "Спасибо! Жду в деревне",
+                Color::srgb(0.7, 1.0, 0.6),
+            );
             commands.entity(e).despawn();
             sfx.write(SfxEvent::new("door_open"));
         }
@@ -482,11 +625,59 @@ pub fn interact_extras(
         if (tf.translation.truncate() - pp).length() > 22.0 {
             continue;
         }
-        hint.0 = "E — сделка: враги злее, монет вдвое и реликвия".to_string();
+        if stats.deal || stats.cursed {
+            hint.0 = "Проклятие уже принято".to_string();
+            continue;
+        }
+        hint.0 = "E — принять проклятие (условия ниже)".to_string();
+        // exact deal terms, shown BEFORE the player commits
+        let card = ui_panel(
+            &mut commands,
+            &assets,
+            Node {
+                position_type: PositionType::Absolute,
+                bottom: Val::Px(crate::config::HUD_RESERVE_BOTTOM + 10.0),
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            false,
+        );
+        let lines = [
+            (
+                "Сделка сейчас; проклятие начнётся со следующего этажа:",
+                TEXT_GOLD,
+            ),
+            ("· обычные враги двигаются на 25% быстрее", TEXT_MAIN),
+            ("· базовый входящий урон игроку +1 до брони", TEXT_MAIN),
+            ("· обычные враги дают вдвое больше монет", TEXT_MAIN),
+            (
+                "· после зачистки этажа с проклятием на следующем",
+                TEXT_MAIN,
+            ),
+            (
+                "  этаже появится случайная ещё доступная реликвия",
+                TEXT_MAIN,
+            ),
+        ];
+        let mut rows = vec![];
+        for (text, color) in lines {
+            let l = label(&mut commands, &assets, text, 13.0, color);
+            rows.push(l);
+        }
+        commands.entity(card).insert(DealCard);
+        commands.entity(card).add_children(&rows);
         if keys.just_pressed(keymap.interact) {
             stats.deal = true;
             save.meta.deals += 1;
-            spawn_popup(&mut commands, &assets, pp + Vec2::new(0.0, 18.0), "Проклятие принято", Color::srgb(0.8, 0.5, 1.0));
+            spawn_popup(
+                &mut commands,
+                &assets,
+                pp + Vec2::new(0.0, 18.0),
+                "Проклятие начнётся на следующем этаже",
+                Color::srgb(0.8, 0.5, 1.0),
+            );
             commands.entity(e).despawn();
             sfx.write(SfxEvent::new("boss_roar"));
         }

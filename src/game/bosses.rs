@@ -261,7 +261,15 @@ fn summon(
         let minion = enemies::spawn_enemy(commands, assets, def, at, room, level, rng, true);
         commands.entity(minion).insert(NoLoot);
         floor.tracker.register(room);
-        crate::anim::spawn_effect(commands, assets, "smoke_puff", "puff", at, 1.2, Color::WHITE);
+        crate::anim::spawn_effect(
+            commands,
+            assets,
+            "smoke_puff",
+            "puff",
+            at,
+            1.2,
+            Color::WHITE,
+        );
     }
 }
 
@@ -408,8 +416,8 @@ pub fn boss_ai(
                             spawn_hazard(&mut commands, &tex, pp, 30.0, 1.0, 4, 0.0, orange);
                             let n = if phase2 { 8 } else { 5 };
                             for i in 0..n {
-                                let at = pp
-                                    + Vec2::from_angle(phase + i as f32 / n as f32 * TAU) * 56.0;
+                                let at =
+                                    pp + Vec2::from_angle(phase + i as f32 / n as f32 * TAU) * 56.0;
                                 spawn_hazard(&mut commands, &tex, at, 20.0, 1.25, 3, 0.0, orange);
                             }
                         }
@@ -613,8 +621,7 @@ pub fn boss_ai(
                             boss.emit_t = 0.35;
                         }
                         _ => {
-                            let (x0, y0, x1, y1) =
-                                dungeon::room_rect(&floor.layout.rooms[en.room]);
+                            let (x0, y0, x1, y1) = dungeon::room_rect(&floor.layout.rooms[en.room]);
                             for _ in 0..10 {
                                 let target = dungeon::tile_center(
                                     rng.0.gen_range(x0 + 2..x1 - 1),

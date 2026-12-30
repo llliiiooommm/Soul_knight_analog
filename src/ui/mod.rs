@@ -2,7 +2,6 @@
 
 pub mod achievements;
 pub mod codex;
-pub mod scale;
 pub mod history;
 pub mod hud;
 pub mod menu;
@@ -18,6 +17,7 @@ pub mod menu_scene;
 pub mod menu_stage;
 pub mod pause;
 pub mod results;
+pub mod scale;
 pub mod screen;
 pub mod settings;
 pub mod shop;
@@ -40,7 +40,6 @@ pub const PANEL_BG: Color = Color::srgba(0.07, 0.05, 0.1, 0.92);
 
 #[derive(Component, Clone, Copy, Debug)]
 pub enum UiAction {
-    NewRun,
     Continue,
     OpenShop,
     OpenSettings,
@@ -491,6 +490,9 @@ pub fn clamp_window_preset(w: [u32; 2]) -> [u32; 2] {
 #[derive(Resource, Default)]
 pub struct Hub {
     pub from_village: bool,
+    /// hero position saved when leaving the village for a sub-screen;
+    /// restored on return, None = first entry (use the start spot)
+    pub village_pos: Option<Vec2>,
 }
 
 pub fn handle_actions(
@@ -513,12 +515,8 @@ pub fn handle_actions(
 ) {
     for ev in clicks.read() {
         match ev.0 {
-            UiAction::NewRun | UiAction::Retry => {
-                run_request.pending = Some(if matches!(ev.0, UiAction::Retry) {
-                    crate::run::RunMode::Retry
-                } else {
-                    crate::run::RunMode::New(None)
-                });
+            UiAction::Retry => {
+                run_request.pending = Some(crate::run::RunMode::Retry);
                 next.set(GameState::Playing);
             }
             UiAction::Continue => {
@@ -568,8 +566,7 @@ pub fn handle_actions(
                     pause_confirm.0 = true;
                 } else {
                     if let (Some(s), Some(f)) = (stats.as_ref(), floor.as_ref()) {
-                        save.run = Some(s.snapshot(&f.tracker.cleared));
-                        save::persist(&save);
+                        crate::run::checkpoint(&mut save, s, f, s.pos);
                     }
                     next.set(GameState::Menu);
                 }
@@ -577,8 +574,7 @@ pub fn handle_actions(
             UiAction::ConfirmToMenu => {
                 pause_confirm.0 = false;
                 if let (Some(s), Some(f)) = (stats.as_ref(), floor.as_ref()) {
-                    save.run = Some(s.snapshot(&f.tracker.cleared));
-                    save::persist(&save);
+                    crate::run::checkpoint(&mut save, s, f, s.pos);
                 }
                 next.set(GameState::Menu);
             }

@@ -144,7 +144,11 @@ pub fn spawn_history(mut commands: Commands, assets: Res<GameAssets>, save: Res<
         let hero = HEROES[r.hero.min(HEROES.len() - 1)].name;
         let mut title = format!(
             "{} · этаж {} из {} · {hero}",
-            if r.victory { "ПОБЕДА" } else { "Гибель" },
+            if r.victory {
+                "ПОБЕДА"
+            } else {
+                "Гибель"
+            },
             r.floor + 1,
             TOTAL_FLOORS
         );
